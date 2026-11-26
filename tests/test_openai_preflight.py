@@ -151,3 +151,27 @@ def test_responses_preflight_and_agent_tool_result_round_trip(monkeypatch):
     assert any(isinstance(message, ToolMessage) and message.tool_call_id == "call_inventory"
                for message in messages)
     assert "Inventory checked." in str(messages[-1].content)
+
+
+def test_run_turn_reports_model_rejection_without_printing_response(capsys):
+    class RejectingModel:
+        def bind_tools(self, tools):
+            return self
+
+        def invoke(self, messages):
+            raise api_error(400, "invalid_function_parameters", "invalid_request_error", "tools")
+
+    run_id = UUID(int=1)
+    class FixtureService(inventory_agent.AgentInventoryService):
+        def list_inventory(self) -> dict:
+            return {"state": {"scenario": "anomaly", "run_id": str(run_id)}}
+
+    service = FixtureService(None)
+    graph = inventory_agent.build_graph(RejectingModel(), service, InMemorySaver())
+    thread = inventory_agent.new_thread_id("anomaly", run_id)
+    assert not inventory_agent.run_turn(graph, service, thread, "Checkpoint test.")
+    output = capsys.readouterr().out
+    assert "Model invocation failed" in output
+    assert "HTTP 400" in output and "tools parameter" in output
+    assert "Inspect current orders and saved messages before retrying" in output
+    assert REDACTED_INPUT not in output

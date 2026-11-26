@@ -123,9 +123,8 @@ def test_checkpoint_session_initializes_after_connect_and_retains_connection(mon
         conn.events.append("construct saver")
         return SimpleNamespace(connection=connection)
 
-    saver.MIGRATIONS = inventory_agent.PostgresSaver.MIGRATIONS
     monkeypatch.setattr(inventory_agent.psycopg, "connect", connect)
-    monkeypatch.setattr(inventory_agent, "PostgresSaver", saver)
+    monkeypatch.setattr(inventory_agent, "_DiagnosticPostgresSaver", saver)
     with inventory_agent.checkpoint_session(" " + pooler_uri() + "\n") as (active, checkpointer):
         assert active is conn is checkpointer.connection
         assert observed["password"] == SYNTHETIC_PASSWORD
@@ -203,3 +202,35 @@ def test_failure_after_turn_starts_does_not_reopen_or_replay(capsys):
     output = capsys.readouterr().out
     assert "Some writes may have completed" in output
     assert SYNTHETIC_PASSWORD not in output
+
+
+@pytest.mark.parametrize(("method", "arguments", "expected"), [
+    ("get_tuple", (), "Checkpoint load failed"),
+    ("put", ({"id": "fixture", "channel_values": {}}, {}, {}), "Checkpoint save failed"),
+    ("put_writes", ([], "fixture"), "Checkpoint pending-write save failed"),
+])
+def test_checkpoint_failure_names_operation_without_raw_error(monkeypatch, method, arguments, expected):
+    saver = inventory_agent._DiagnosticPostgresSaver(None)
+
+    def fail(**kwargs):
+        raise psycopg.errors.InsufficientPrivilege(SYNTHETIC_PASSWORD)
+
+    monkeypatch.setattr(saver, "_cursor", fail)
+    config = {"configurable": {"thread_id": "fixture", "checkpoint_ns": "", "checkpoint_id": "fixture"}}
+    with pytest.raises(RuntimeError, match=expected) as caught:
+        getattr(saver, method)(config, *arguments)
+    assert "SQLSTATE 42501" in str(caught.value)
+    assert SYNTHETIC_PASSWORD not in str(caught.value)
+
+
+def test_checkpoint_serialization_failure_has_distinct_label(monkeypatch):
+    from contextlib import nullcontext
+
+    class Unserializable:
+        pass
+
+    saver = inventory_agent._DiagnosticPostgresSaver(None)
+    monkeypatch.setattr(saver, "_cursor", lambda **kwargs: nullcontext(SimpleNamespace(executemany=lambda *args: None)))
+    config = {"configurable": {"thread_id": "fixture", "checkpoint_ns": "", "checkpoint_id": "fixture"}}
+    with pytest.raises(RuntimeError, match="Checkpoint pending-write save serialization failed"):
+        saver.put_writes(config, [("fixture", Unserializable())], "fixture")

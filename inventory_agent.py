@@ -76,6 +76,43 @@ def thread_config(thread_id: str, allow_replenishment: bool = False) -> dict:
             "recursion_limit": 30}
 
 
+class _TurnOperationError(RuntimeError):
+    """Safe to display and to record as a failed graph task."""
+
+
+@contextmanager
+def _turn_operation(operation: str):
+    try:
+        yield
+    except _TurnOperationError:
+        raise
+    except Exception as error:
+        frames = error.__traceback__
+        while frames is not None:
+            module = frames.tb_frame.f_globals.get("__name__", "")
+            if operation.startswith("Checkpoint") and module.startswith("langgraph.checkpoint.serde."):
+                operation += " serialization"
+                break
+            frames = frames.tb_next
+        if isinstance(error, (APIStatusError, APIConnectionError, APITimeoutError)):
+            detail = _openai_request_diagnostic(error)
+        elif isinstance(error, psycopg.Error):
+            detail = "PostgreSQL reported an error."
+            if error.sqlstate in {"08000", "08001", "08003", "08006", "42501", "42P01", "57014", "57P01"}:
+                detail = f"PostgreSQL reported SQLSTATE {error.sqlstate}."
+        elif isinstance(error, (TypeError, ValueError)):
+            detail = "Input, serialization, or response data could not be processed."
+        else:
+            detail = "See the operation above when checking the session."
+        raise _TurnOperationError(f"{operation} failed. {detail}") from None
+
+
+class _DiagnosticPostgresSaver(PostgresSaver):
+    get_tuple = _turn_operation("Checkpoint load")(PostgresSaver.get_tuple)
+    put = _turn_operation("Checkpoint save")(PostgresSaver.put)
+    put_writes = _turn_operation("Checkpoint pending-write save")(PostgresSaver.put_writes)
+
+
 def build_graph(model, service: AgentInventoryService, saver):
     tools = build_tools(service)
     bound_model = model.bind_tools(tools)
@@ -85,7 +122,8 @@ def build_graph(model, service: AgentInventoryService, saver):
         scenario, run_id = _thread_parts(runtime["thread_id"])
         mode = "replenishment requested" if runtime.get("allow_replenishment") is True else "analysis only"
         context = f"Current scenario: {scenario}. Current run: {run_id}. Operator-selected mode: {mode}."
-        reply = bound_model.invoke([SystemMessage(content=INSTRUCTIONS + "\n" + context), *state["messages"]])
+        with _turn_operation("Model invocation"):
+            reply = bound_model.invoke([SystemMessage(content=INSTRUCTIONS + "\n" + context), *state["messages"]])
         return {"messages": [reply]}
 
     def guard(request, execute):
@@ -151,15 +189,17 @@ def run_turn(graph, service: AgentInventoryService, thread_id: str, user_text: s
         raise ValueError("Enter a nonempty inventory request")
     try:
         for update in graph.stream({"messages": [HumanMessage(content=user_text)]}, config, stream_mode="updates"):
-            for node, delta in update.items():
-                for message in (delta or {}).get("messages", []):
-                    if isinstance(message, ToolMessage):
-                        print(f"TOOL RESULT [{message.name} / {message.tool_call_id}] {message.content}")
-                    else:
-                        print(f"AGENT {message.content}")
-                        for call in getattr(message, "tool_calls", []):
-                            print(f"TOOL CALL [{call['name']} / {call['id']}] {call['args']}")
-    except Exception:
+            with _turn_operation("Turn output rendering"):
+                for node, delta in update.items():
+                    for message in (delta or {}).get("messages", []):
+                        if isinstance(message, ToolMessage):
+                            print(f"TOOL RESULT [{message.name} / {message.tool_call_id}] {message.content}")
+                        else:
+                            print(f"AGENT {message.content}")
+                            for call in getattr(message, "tool_calls", []):
+                                print(f"TOOL CALL [{call['name']} / {call['id']}] {call['args']}")
+    except Exception as error:
+        print(str(error) if isinstance(error, _TurnOperationError) else "Graph execution failed.")
         print("Turn stopped. Some writes may have completed. Inspect current orders and saved messages before retrying.")
         return False
     return True
@@ -175,7 +215,7 @@ def check_tool_call(marker: str) -> str:
     return marker
 
 
-def _openai_preflight_diagnostic(error: Exception) -> str:
+def _openai_request_diagnostic(error: Exception) -> str:
     """Classify the failure using SDK metadata without echoing request data."""
     if isinstance(error, APITimeoutError):
         return "The OpenAI request timed out. Try again when the service is reachable."
@@ -210,7 +250,7 @@ def _openai_preflight_diagnostic(error: Exception) -> str:
         return "The OpenAI API reported a request timeout (HTTP 408). Try again later."
     if 500 <= status < 600:
         return "The OpenAI API returned a server error (HTTP 5xx). Try again later."
-    return "The OpenAI API rejected the preflight with an unclassified HTTP status."
+    return "The OpenAI API rejected the request with an unclassified HTTP status."
 
 
 def validated_openai_model(api_key: str, model_name: str):
@@ -223,7 +263,7 @@ def validated_openai_model(api_key: str, model_name: str):
         probe = model.bind_tools([check_tool_call], tool_choice="required").invoke(
             [HumanMessage(content="Call check_tool_call with marker inventory-ready.")])
     except Exception as error:
-        raise RuntimeError(f"OpenAI preflight failed. {_openai_preflight_diagnostic(error)}") from None
+        raise RuntimeError(f"OpenAI preflight failed. {_openai_request_diagnostic(error)}") from None
     if not any(call["name"] == "check_tool_call" and call["args"] == {"marker": "inventory-ready"}
                for call in probe.tool_calls):
         raise RuntimeError("OpenAI preflight failed. The API responded without the expected tool call.")
@@ -333,7 +373,7 @@ def checkpoint_session(uri: str, *, local_test: bool = False):
             raise RuntimeError(
                 "Checkpoint session verification failed. Check schema access and pre-applied versions 0 through 9."
             ) from None
-        yield connection, PostgresSaver(connection)
+        yield connection, _DiagnosticPostgresSaver(connection)
     finally:
         connection.close()
 
