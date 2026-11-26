@@ -10,6 +10,7 @@ from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
+from openai import APIConnectionError, APIStatusError, APITimeoutError
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
@@ -163,22 +164,59 @@ def check_tool_call(marker: str) -> str:
     return marker
 
 
+def _openai_preflight_diagnostic(error: Exception) -> str:
+    """Classify the failure using SDK metadata without echoing request data."""
+    if isinstance(error, APITimeoutError):
+        return "The OpenAI request timed out. Try again when the service is reachable."
+    if isinstance(error, APIConnectionError):
+        return "Could not connect to the OpenAI API. Check runtime network access."
+    if not isinstance(error, APIStatusError):
+        return "Local OpenAI client or response processing failed. Check the pinned SDK installation."
+
+    status = error.status_code
+    code = error.code
+    if status == 401:
+        return "Authentication failed (HTTP 401). Check the Colab API key and any project IP restrictions."
+    if status == 403:
+        return "Permission denied (HTTP 403). Check the project's model and Responses API permissions."
+    if status == 404 or code == "model_not_found":
+        return "The configured model is unavailable to this request. Check the model ID and project access."
+    if status == 400:
+        parameter = {
+            "tools": "tools", "tool_choice": "tool_choice", "reasoning": "reasoning",
+            "reasoning.effort": "reasoning.effort", "input": "input", "model": "model",
+        }.get(error.param) if isinstance(error.param, str) else None
+        suffix = f" Review compatibility of the {parameter} parameter." if parameter else ""
+        return "The Responses API rejected the request (HTTP 400)." + suffix
+    if status == 429:
+        quota_codes = ("insufficient_quota", "credit_balance_exhausted", "billing_hard_limit_reached")
+        if code in quota_codes or error.type == "insufficient_quota":
+            return "API credits or quota are exhausted (HTTP 429). Check project billing and usage limits."
+        if code in ("rate_limit_exceeded", "slow_down") or error.type == "rate_limit_error":
+            return "The API is temporarily rate-limiting requests (HTTP 429). Wait before retrying."
+        return "The API returned HTTP 429 without a recognized subtype. Check quota and rate limits."
+    if status == 408:
+        return "The OpenAI API reported a request timeout (HTTP 408). Try again later."
+    if 500 <= status < 600:
+        return "The OpenAI API returned a server error (HTTP 5xx). Try again later."
+    return "The OpenAI API rejected the preflight with an unclassified HTTP status."
+
+
 def validated_openai_model(api_key: str, model_name: str):
-    """Make one small, read-free request that verifies access and structured tool calls."""
+    """Verify Responses API access and structured tool calls before any scenario."""
     if not model_name.strip():
         raise ValueError("Set OPENAI_MODEL to a model available to your OpenAI project")
     try:
-        model = ChatOpenAI(model=model_name.strip(), api_key=api_key, timeout=45, max_retries=2)
+        model = ChatOpenAI(model=model_name.strip(), api_key=api_key, use_responses_api=True,
+                           timeout=45, max_retries=2)
         probe = model.bind_tools([check_tool_call], tool_choice="required").invoke(
             [HumanMessage(content="Call check_tool_call with marker inventory-ready.")])
-        if not any(call["name"] == "check_tool_call" and call["args"] == {"marker": "inventory-ready"}
-                   for call in probe.tool_calls):
-            raise ValueError
-        return model
-    except Exception:
-        raise RuntimeError(
-            "OpenAI preflight failed. Verify OPENAI_API_KEY access, OPENAI_MODEL tool support and quota."
-        ) from None
+    except Exception as error:
+        raise RuntimeError(f"OpenAI preflight failed. {_openai_preflight_diagnostic(error)}") from None
+    if not any(call["name"] == "check_tool_call" and call["args"] == {"marker": "inventory-ready"}
+               for call in probe.tool_calls):
+        raise RuntimeError("OpenAI preflight failed. The API responded without the expected tool call.")
+    return model
 
 
 def check_checkpoint_version(connection):
