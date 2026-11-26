@@ -4,10 +4,11 @@ from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 import os
+from typing import Annotated
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
 
 PROJECT_HOST = "fqztfufxfwsacmkthjsq.supabase.co"
@@ -268,8 +269,13 @@ class InventoryService:
         estimate = demand(snapshot, sku, exclude or [])
         return {**estimate, "daily": str(estimate["daily"]), "annual": str(estimate["annual"])}
 
-    def calculate_eoq(self, sku: str, supplier: str, holding_rate: Decimal,
-                      exclude: list[SalesRecordID] | None = None) -> dict:
+    def calculate_eoq(
+        self, sku: str, supplier: str,
+        holding_rate: Annotated[Decimal, WithJsonSchema(
+            {"anyOf": [{"type": "number"}, {"type": "string"}]}, mode="validation",
+        )],
+        exclude: list[SalesRecordID] | None = None,
+    ) -> dict:
         snapshot = self._snapshot()
         product = self._product(snapshot, sku)
         offers = self._offers(snapshot, supplier)

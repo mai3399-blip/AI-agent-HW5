@@ -1,16 +1,21 @@
 """Exercise the OpenAI preflight without credentials, network calls, or API costs."""
 
+from decimal import Decimal
 import json
 from uuid import UUID
 
 import httpx
 from langchain_core.messages import HumanMessage, ToolMessage
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 from openai import APIConnectionError, APIStatusError, APITimeoutError
+from pydantic import ValidationError
 import pytest
 
 import inventory_agent
+from inventory_service import SalesRecordID
+from inventory_tools import build_tools
 
 
 REDACTED_INPUT = "must-never-appear-in-diagnostics"
@@ -144,6 +149,29 @@ def test_responses_preflight_and_agent_tool_result_round_trip(monkeypatch):
     assert preflight["tool_choice"] == "required"
     names = {tool["name"] for tool in first_turn["tools"]}
     assert len(names) == 13 and "check_tool_call" not in names
+
+    class OriginalSchemaService(FixtureService):
+        def calculate_eoq(self, sku: str, supplier: str, holding_rate: Decimal,
+                          exclude: list[SalesRecordID] | None = None) -> dict:
+            return super().calculate_eoq(sku, supplier, holding_rate, exclude)
+
+    original_functions = [
+        {"type": "function", **convert_to_openai_tool(tool)["function"]}
+        for tool in build_tools(OriginalSchemaService(None))
+    ]
+    original_eoq = next(tool for tool in original_functions if tool["name"] == "calculate_eoq")
+    rate_alternatives = original_eoq["parameters"]["properties"]["holding_rate"]["anyOf"]
+    string_rate = next(schema for schema in rate_alternatives if schema["type"] == "string")
+    assert string_rate.pop("pattern") == r"^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$"
+    assert first_turn["tools"] == original_functions
+
+    eoq_tool = next(tool for tool in build_tools(FixtureService(None)) if tool.name == "calculate_eoq")
+    for value in ("0.25", 0.25):
+        parsed = eoq_tool.args_schema.model_validate({"sku": "paper", "supplier": "north", "holding_rate": value})
+        assert isinstance(parsed.holding_rate, Decimal) and parsed.holding_rate == Decimal("0.25")
+    for extra in ({"holding_rate": "invalid"}, {"budget_override": 50}):
+        with pytest.raises(ValidationError):
+            eoq_tool.args_schema.model_validate({"sku": "paper", "supplier": "north", "holding_rate": "0.25", **extra})
     output = next(item for item in follow_up["input"] if item.get("type") == "function_call_output")
     assert output["call_id"] == "call_inventory"
     assert json.loads(output["output"]) == {"fixture": "inventory result"}
