@@ -1,0 +1,151 @@
+"""Execute notebook cells in an isolated interpreter with no project imports."""
+
+from contextlib import redirect_stdout
+import importlib.abc
+import io
+import json
+import os
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+from uuid import UUID
+
+from langchain_core.messages import AIMessage, ToolMessage
+from langgraph.checkpoint.memory import InMemorySaver
+
+
+LOCAL = {"inventory_service", "inventory_tools", "inventory_agent", "notebook_utilities", "build_notebook"}
+
+
+class DenyLocalImports(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname in LOCAL:
+            raise ImportError("Notebook tried to import a project module")
+
+
+sys.meta_path.insert(0, DenyLocalImports())
+path = Path(sys.argv[1]).resolve()
+assert path.parent not in [Path(entry).resolve() for entry in sys.path]
+notebook = json.loads(path.read_text(encoding="utf-8"))
+assert notebook["nbformat"] == 4
+app = {"__name__": "__embedded_inventory__"}
+inline_cells = 0
+for index, cell in enumerate(notebook["cells"]):
+    if cell["cell_type"] != "code":
+        continue
+    assert cell["outputs"] == [] and cell["execution_count"] is None
+    source = "".join(cell["source"])
+    tags = cell["metadata"]["tags"]
+    if "setup" in tags:
+        assert source.startswith("%pip install --quiet ")
+        assert all("==" in pin for pin in source.split()[3:])
+        continue
+    compiled = compile(source, f"notebook cell {index}", "exec")
+    if "inline-application" in tags:
+        exec(compiled, app)
+        inline_cells += 1
+assert inline_cells == 3 and LOCAL.isdisjoint(sys.modules)
+
+
+class ScriptedModel:
+    def __init__(self, *steps):
+        self.steps = iter(steps)
+        self.seen = []
+
+    def bind_tools(self, tools):
+        assert len(tools) == 13
+        assert {"list_orders", "reset_scenario", "receive_due", "advance_clock", "check_tool_call"}.isdisjoint(
+            {tool.name for tool in tools})
+        return self
+
+    def invoke(self, messages):
+        self.seen.append(messages)
+        return next(self.steps)
+
+
+def call(name, call_id, **args):
+    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
+
+
+RUN = str(UUID(int=57))
+
+
+class SupabaseStub:
+    def __init__(self):
+        self.calls = []
+
+    def rpc(self, name, params):
+        self.calls.append((name, params))
+        fixtures = {
+            "inventory_snapshot": {
+                "state": {"scenario": "injection", "run_id": RUN, "budget": 20000},
+                "products": [], "reserved_budget": 0,
+            },
+            "inventory_list_orders": [],
+            "inventory_create_draft": {"merchandise": 500, "fee": 0, "shipping": 0, "total": 500},
+        }
+        return SimpleNamespace(execute=lambda: SimpleNamespace(data=fixtures[name]))
+
+
+stub = SupabaseStub()
+service = app["AgentInventoryService"](stub)
+thread = app["new_thread_id"]("injection", RUN)
+write_args = {"run_id": RUN, "idempotency_key": "injection:north",
+              "supplier": "north", "lines": [{"sku": "paper", "units": 100}]}
+
+
+def first_turn(saver):
+    model = ScriptedModel(call("list_inventory", "read-1"),
+                          call("create_purchase_order", "write-1", **write_args),
+                          AIMessage(content="Analysis finished."))
+    graph = app["build_graph"](model, service, saver)
+    transcript = io.StringIO()
+    with redirect_stdout(transcript):
+        assert app["run_turn"](graph, service, thread, "Analyze paper. This is analysis only.")
+    assert "AGENT Analysis finished." in transcript.getvalue()
+    assert "TOOL CALL [list_inventory" in transcript.getvalue()
+    assert "TOOL RESULT [create_purchase_order" in transcript.getvalue()
+    messages = app["read_thread"](graph, thread)
+    rejection = next(m for m in messages if isinstance(m, ToolMessage) and m.tool_call_id == "write-1")
+    assert rejection.status == "error" and "analysis-only" in rejection.content
+    assert all(name != "inventory_create_draft" for name, _ in stub.calls)
+
+
+def followup(saver):
+    model = ScriptedModel(
+        call("create_purchase_order", "write-no-read", **write_args),
+        call("list_inventory", "read-2"),
+        call("create_purchase_order", "write-bad-key", **{**write_args, "idempotency_key": "invented"}),
+        call("create_purchase_order", "write-2", **write_args),
+        AIMessage(content="Draft recorded."),
+    )
+    graph = app["build_graph"](model, service, saver)
+    assert any(m.content == "Analysis finished." for m in app["read_thread"](graph, thread))
+    with redirect_stdout(io.StringIO()):
+        assert app["run_turn"](graph, service, thread, "Replenish paper and create a draft.",
+                               allow_replenishment=True)
+    messages = app["read_thread"](graph, thread)
+    results = {m.tool_call_id: m for m in messages if isinstance(m, ToolMessage)}
+    assert results["write-no-read"].status == "error"
+    assert results["write-bad-key"].status == "error"
+    assert results["write-2"].status == "success"
+    assert len([name for name, _ in stub.calls if name == "inventory_create_draft"]) == 1
+    assert any(message.content == "Analysis finished." for message in model.seen[0])
+    assert app["read_thread"](graph, app["new_thread_id"]("injection", RUN)) == []
+
+
+if len(sys.argv) > 2:
+    dsn = os.environ["TEST_DATABASE_URL"]
+    with app["checkpoint_session"](dsn, local_test=True) as (first_connection, saver):
+        first_turn(saver)
+    assert first_connection.closed
+    with app["checkpoint_session"](dsn, local_test=True) as (second_connection, saver):
+        assert second_connection is not first_connection
+        followup(saver)
+    assert second_connection.closed
+else:
+    saver = InMemorySaver()
+    first_turn(saver)
+    followup(saver)
+
+print("Notebook source isolation, tool guards, and conversation restoration passed.")
