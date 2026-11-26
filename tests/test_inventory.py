@@ -209,3 +209,40 @@ def test_nested_order_lines_and_sales_ids_reject_unexpected_fields():
             for issue in error.value.errors()
         )
     assert stub.calls == []
+
+
+@pytest.mark.parametrize("key", [
+    "sb_secret_" + "T" * 32,
+    ".".join(("eyJhbGciOiJIUzI1NiJ9", "eyJyb2xlIjoic2VydmljZV9yb2xlIn0", "synthetic")),
+], ids=["modern-secret-format", "legacy-service-role-format"])
+def test_real_supabase_constructor_supports_sync_options_and_privileged_key_formats(monkeypatch, key):
+    from httpx import Headers
+
+    monkeypatch.setenv("SUPABASE_URL", "https://fqztfufxfwsacmkthjsq.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", key)
+    service = InventoryService.from_environment()
+    request = service._client.rpc("inventory_snapshot", {}).request
+    # This builds a request only. No credential is sent and no RPC executes.
+    assert Headers(request.headers).get("apikey") == key
+    assert service._client.options.auto_refresh_token is False
+    assert service._client.options.persist_session is False
+
+
+@pytest.mark.parametrize("error, expected", [
+    (AttributeError("sensitive placeholder", name="storage"), "synchronous ClientOptions is missing storage"),
+    (ValueError("sensitive placeholder"), "ValueError during local client construction"),
+])
+def test_supabase_initialization_error_is_diagnostic_and_redacted(monkeypatch, error, expected):
+    import supabase
+
+    monkeypatch.setenv("SUPABASE_URL", "https://fqztfufxfwsacmkthjsq.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "sensitive placeholder")
+
+    def fail(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(supabase, "create_client", fail)
+    with pytest.raises(RuntimeError, match=expected) as caught:
+        InventoryService.from_environment()
+    assert "sensitive placeholder" not in str(caught.value)
+    assert caught.value.__suppress_context__

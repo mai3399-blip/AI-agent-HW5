@@ -5,6 +5,7 @@ import importlib.abc
 import io
 import json
 import os
+import re
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -45,6 +46,19 @@ for index, cell in enumerate(notebook["cells"]):
         exec(compiled, app)
         inline_cells += 1
 assert inline_cells == 3 and LOCAL.isdisjoint(sys.modules)
+session_source = next("".join(cell["source"]) for cell in notebook["cells"]
+                      if "session" in cell["metadata"].get("tags", []))
+assert session_source.index("service.list_inventory()") < session_source.index("validated_openai_model(")
+assert session_source.index("validated_openai_model(") < session_source.index("build_graph(")
+all_source = "\n".join("".join(cell["source"]) for cell in notebook["cells"])
+secret_formats = (
+    r"\bsk-(?:proj-)?[A-Za-z0-9_-]{18,}",
+    r"\bsb_(?:secret|publishable)_[A-Za-z0-9_-]{12,}",
+    r"\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",
+    r"postgres(?:ql)?://[^\s/:'\x22]+:[^\s/@'\x22]+@",
+    r"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----",
+)
+assert not any(re.search(pattern, all_source) for pattern in secret_formats)
 
 
 class ScriptedModel:
@@ -90,6 +104,7 @@ class SupabaseStub:
 stub = SupabaseStub()
 service = app["AgentInventoryService"](stub)
 thread = app["new_thread_id"]("injection", RUN)
+assert app["thread_config"](thread)["recursion_limit"] == 30
 write_args = {"run_id": RUN, "idempotency_key": "injection:north",
               "supplier": "north", "lines": [{"sku": "paper", "units": 100}]}
 
@@ -99,6 +114,7 @@ def first_turn(saver):
                           call("create_purchase_order", "write-1", **write_args),
                           AIMessage(content="Analysis finished."))
     graph = app["build_graph"](model, service, saver)
+    assert {"__start__", "agent", "tools", "__end__"} <= graph.get_graph().nodes.keys()
     transcript = io.StringIO()
     with redirect_stdout(transcript):
         assert app["run_turn"](graph, service, thread, "Analyze paper. This is analysis only.")

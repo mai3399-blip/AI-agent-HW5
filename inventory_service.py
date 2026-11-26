@@ -165,8 +165,9 @@ class InventoryService:
 
     @classmethod
     def from_environment(cls):
-        from supabase import create_client
-        from supabase.lib.client_options import ClientOptions
+        from importlib.metadata import version
+
+        from supabase import ClientOptions, create_client
 
         url = secret("SUPABASE_URL")
         target = urlsplit(url)
@@ -175,8 +176,16 @@ class InventoryService:
         key = secret("SUPABASE_KEY")
         try:
             return cls(create_client(url, key, options=ClientOptions(persist_session=False, auto_refresh_token=False)))
-        except Exception:
-            raise RuntimeError("Unable to initialize the Supabase client") from None
+        except Exception as error:
+            sdk = version("supabase")
+            if isinstance(error, AttributeError) and error.name in {"storage", "httpx_client"}:
+                issue = f"synchronous ClientOptions is missing {error.name}"
+            else:
+                issue = f"{type(error).__name__} during local client construction"
+            raise RuntimeError(
+                f"Supabase client initialization failed (supabase {sdk}): {issue}. "
+                "Check the installed SDK and the selected project's URL and API key settings."
+            ) from None
 
     def _rpc(self, name: str, **params):
         try:

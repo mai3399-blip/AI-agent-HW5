@@ -69,6 +69,7 @@ def build():
     """)
     code("""
         import sys
+        from importlib.metadata import version
         from google.colab import userdata
 
         if sys.version_info[:2] != (3, 12):
@@ -88,13 +89,21 @@ def build():
         database_session = None
         for name in ("SUPABASE_URL", "SUPABASE_KEY"):
             os.environ[name] = colab_secret(name)
+        for package in ("supabase", "pydantic", "langgraph", "langgraph-checkpoint-postgres"):
+            print(f"{package} {version(package)}")
         service = AgentInventoryService.from_environment()
+        try:
+            service.list_inventory()
+        except Exception:
+            raise RuntimeError(
+                "Supabase read-only inventory preflight failed. Check that SUPABASE_KEY is "
+                "the selected project's secret or legacy service_role key and that Stage 1 RPCs are available."
+            ) from None
         model = validated_openai_model(colab_secret("OPENAI_API_KEY"), colab_secret("OPENAI_MODEL"))
         session = checkpoint_session(colab_secret("SUPABASE_DB_URI"))
         connection, saver = session.__enter__()
         try:
             graph = build_graph(model, service, saver)
-            service.list_inventory()
         except Exception:
             session.__exit__(*sys.exc_info())
             raise RuntimeError("Could not open the inventory agent session. Verify project access.") from None
