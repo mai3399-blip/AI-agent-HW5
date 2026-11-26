@@ -125,6 +125,7 @@ def first_turn(saver):
     rejection = next(m for m in messages if isinstance(m, ToolMessage) and m.tool_call_id == "write-1")
     assert rejection.status == "error" and "analysis-only" in rejection.content
     assert all(name != "inventory_create_draft" for name, _ in stub.calls)
+    return graph
 
 
 def followup(saver):
@@ -152,9 +153,33 @@ def followup(saver):
 
 if len(sys.argv) > 2:
     dsn = os.environ["TEST_DATABASE_URL"]
-    with app["checkpoint_session"](dsn, local_test=True) as (first_connection, saver):
+    close_source = next("".join(cell["source"]) for cell in notebook["cells"]
+                        if "close" in cell["metadata"].get("tags", []))
+    session = app["checkpoint_session"](dsn, local_test=True)
+    first_connection, saver = session.__enter__()
+    close_cell_scope = {"database_session": session}
+    try:
+        # Mimic running the closing cell with the notebook's default settings.
+        exec(compile(close_source, "notebook close cell", "exec"), close_cell_scope)
+        assert close_cell_scope["database_session"] is session and not first_connection.closed
         assert first_connection.execute("select current_schema() as schema").fetchone()["schema"] == "inventory_checkpoints"
-        first_turn(saver)
+        graph = first_turn(saver)
+        assert not first_connection.closed
+
+        # Turn on the explicit operator flag and execute the generated cell again.
+        opted_in_source = close_source.replace("close_session_now = False", "close_session_now = True", 1)
+        assert opted_in_source != close_source
+        with redirect_stdout(io.StringIO()):
+            exec(compile(opted_in_source, "notebook close cell with opt-in", "exec"), close_cell_scope)
+        assert close_cell_scope["database_session"] is None and first_connection.closed
+        output = io.StringIO()
+        calls_before = len(stub.calls)
+        with redirect_stdout(output):
+            assert not app["run_turn"](graph, service, thread, "Test after deliberate closure")
+        assert "No turn started." in output.getvalue() and len(stub.calls) == calls_before
+    finally:
+        if close_cell_scope["database_session"] is not None:
+            session.__exit__(None, None, None)
     assert first_connection.closed
     with app["checkpoint_session"](dsn, local_test=True) as (second_connection, saver):
         assert second_connection is not first_connection

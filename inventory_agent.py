@@ -134,6 +134,16 @@ def run_turn(graph, service: AgentInventoryService, thread_id: str, user_text: s
     """Stream every AI message, tool call and tool result for one user turn."""
     config = thread_config(thread_id, allow_replenishment)
     scenario, run_id = _thread_parts(thread_id)
+    if isinstance(graph.checkpointer, PostgresSaver):
+        connection = graph.checkpointer.conn
+        if connection.closed or connection.broken:
+            print("Checkpoint connection is closed. Reopen the graph session and restore the same thread ID. No turn started.")
+            return False
+        try:
+            connection.execute("SELECT 1")
+        except psycopg.Error:
+            print("Checkpoint connection check failed. Reopen the graph session and restore the same thread ID. No turn started.")
+            return False
     state = service.list_inventory()["state"]
     if state["scenario"] != scenario or state["run_id"] != str(run_id):
         raise ValueError("This thread belongs to a previous run. Use a fresh ID after reset.")

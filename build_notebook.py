@@ -205,9 +205,15 @@ def build():
             print("Orders received:", receive_for_notebook(service, thread_id))
     """, "receipt")
 
-    markdown("## Close the graph session")
+    markdown("""
+        ## Close the graph session
+
+        Leave `close_session_now` set to `False` while using the graph, including when
+        running all cells. When finished, set it to `True` and run this cell deliberately.
+    """)
     code("""
-        if database_session is not None:
+        close_session_now = False
+        if close_session_now and database_session is not None:
             database_session.__exit__(None, None, None)
             database_session = None
             print("Checkpoint connection closed.")

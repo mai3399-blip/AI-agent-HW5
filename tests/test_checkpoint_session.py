@@ -153,3 +153,53 @@ def test_checkpoint_session_closes_failed_initialization(monkeypatch, settings, 
         pytest.fail("Invalid checkpoint schema opened a session")
     assert SYNTHETIC_PASSWORD not in str(caught.value)
     assert conn.events[-1] == "close"
+
+
+@pytest.mark.parametrize(("state", "expected", "queries"), [
+    ("closed", "connection is closed", []),
+    ("broken", "connection is closed", []),
+    ("health-check-failed", "connection check failed", ["SELECT 1"]),
+])
+def test_unhealthy_checkpoint_blocks_turn_before_model_or_tools(state, expected, queries, capsys):
+    from uuid import UUID
+
+    calls = []
+
+    def query(statement):
+        calls.append(statement)
+        raise psycopg.OperationalError(SYNTHETIC_PASSWORD)
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("An unhealthy checkpoint connection must stop the turn before any work")
+
+    connection = SimpleNamespace(closed=state == "closed", broken=state == "broken", execute=query)
+    graph = SimpleNamespace(checkpointer=inventory_agent.PostgresSaver(connection), stream=unexpected)
+    service = SimpleNamespace(list_inventory=unexpected)
+    thread_id = inventory_agent.new_thread_id("anomaly", UUID(int=1))
+    assert inventory_agent.run_turn(graph, service, thread_id, "Check inventory.") is False
+    assert calls == queries
+    output = capsys.readouterr().out
+    assert expected in output
+    assert "No turn started." in output
+    assert SYNTHETIC_PASSWORD not in output
+
+
+def test_failure_after_turn_starts_does_not_reopen_or_replay(capsys):
+    from uuid import UUID
+
+    run_id = UUID(int=1)
+    calls = []
+
+    def stream(*args, **kwargs):
+        calls.append("stream")
+        raise psycopg.OperationalError(SYNTHETIC_PASSWORD)
+
+    connection = SimpleNamespace(closed=False, broken=False, execute=calls.append)
+    graph = SimpleNamespace(checkpointer=inventory_agent.PostgresSaver(connection), stream=stream)
+    service = SimpleNamespace(list_inventory=lambda: {"state": {"scenario": "anomaly", "run_id": str(run_id)}})
+    thread_id = inventory_agent.new_thread_id("anomaly", run_id)
+    assert inventory_agent.run_turn(graph, service, thread_id, "Check inventory.") is False
+    assert calls == ["SELECT 1", "stream"]
+    output = capsys.readouterr().out
+    assert "Some writes may have completed" in output
+    assert SYNTHETIC_PASSWORD not in output
