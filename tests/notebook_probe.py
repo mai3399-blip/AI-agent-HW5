@@ -153,10 +153,12 @@ def followup(saver):
 if len(sys.argv) > 2:
     dsn = os.environ["TEST_DATABASE_URL"]
     with app["checkpoint_session"](dsn, local_test=True) as (first_connection, saver):
+        assert first_connection.execute("select current_schema() as schema").fetchone()["schema"] == "inventory_checkpoints"
         first_turn(saver)
     assert first_connection.closed
     with app["checkpoint_session"](dsn, local_test=True) as (second_connection, saver):
         assert second_connection is not first_connection
+        assert second_connection.execute("show search_path").fetchone()["search_path"] == "inventory_checkpoints, pg_catalog"
         followup(saver)
     assert second_connection.closed
 else:

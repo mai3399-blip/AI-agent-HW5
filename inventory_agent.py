@@ -1,6 +1,7 @@
 """Single inventory agent with a durable, run-scoped conversation."""
 
 from contextlib import contextmanager
+import re
 from uuid import UUID, uuid4
 
 import psycopg
@@ -230,35 +231,98 @@ def check_checkpoint_version(connection):
         raise RuntimeError("Checkpoint schema version or search path does not match the pinned Stage 1 migration")
 
 
+def _checkpoint_connection_parameters(uri: str, local_test: bool) -> dict[str, str]:
+    if not isinstance(uri, str) or not uri.strip().lower().startswith(("postgresql://", "postgres://")):
+        raise RuntimeError("Checkpoint URI validation failed. Use a PostgreSQL URI.")
+    try:
+        info = conninfo_to_dict(uri.strip())
+    except (psycopg.Error, ValueError):
+        raise RuntimeError(
+            "Checkpoint URI parsing failed. Check the PostgreSQL URI format and percent-encode the password once."
+        ) from None
+
+    if {"hostaddr", "service", "servicefile"} & info.keys():
+        raise RuntimeError("Checkpoint URI validation failed. Host and service overrides are not supported.")
+    host = info.get("host", "").lower()
+    if local_test:
+        if host not in {"127.0.0.1", "::1", "localhost"} or not info.get("dbname"):
+            raise RuntimeError("Checkpoint test URI must identify a standalone loopback database.")
+    else:
+        if not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*\.pooler\.supabase\.com", host):
+            raise RuntimeError("Checkpoint URI validation failed. Use one shared Supabase session-pooler host.")
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+\.fqztfufxfwsacmkthjsq", info.get("user", "")):
+            raise RuntimeError("Checkpoint URI validation failed. Use the pooler user for the selected project.")
+        if info.get("port") != "5432":
+            raise RuntimeError("Checkpoint URI validation failed. Specify session-pooler port 5432.")
+        if info.get("dbname") != "postgres":
+            raise RuntimeError("Checkpoint URI validation failed. Use the selected project's postgres database.")
+        if info.get("sslmode") not in {"require", "verify-ca", "verify-full"}:
+            raise RuntimeError("Checkpoint URI validation failed. Require SSL with sslmode=require or stronger.")
+        if not info.get("password"):
+            raise RuntimeError("Checkpoint URI validation failed. Supply the encoded database password.")
+
+    # Pass the actual validated target explicitly. Leave startup options empty;
+    # search_path is initialized with a fixed statement once the session is open.
+    supported = {"host", "port", "dbname", "user", "password", "sslmode", "sslrootcert"}
+    return {key: value for key, value in info.items() if key in supported}
+
+
+def _checkpoint_connection_diagnostic(error: Exception) -> str:
+    if not isinstance(error, psycopg.Error):
+        return "Local database driver setup failed. Check the installed psycopg package."
+
+    # libpq startup failures often have no SQLSTATE. Match known phrases locally
+    # and return fixed messages. Driver text can include sensitive connection data.
+    state = error.sqlstate
+    message = str(error).casefold()
+    if "tenant or user not found" in message or "tenant not found" in message:
+        return "The pooler rejected the project or role. Check the host and project-qualified user."
+    if state in {"28P01", "28000"} or any(phrase in message for phrase in (
+        "password authentication failed", "no password supplied", "authentication failed",
+        "authentication query", "eauthquery", "circuit breaker open",
+    )):
+        return "Database authentication failed. Check the pooler user and the once-encoded database password."
+    if state == "3D000" or ("database" in message and "does not exist" in message):
+        return "The pooler could not open the requested database. Check the database name."
+    if any(phrase in message for phrase in ("could not translate host", "getaddrinfo",
+                                             "name or service not known", "host not found")):
+        return "The runtime could not resolve the pooler hostname. Check the host and DNS access."
+    if any(phrase in message for phrase in ("ssl", "tls", "certificate")):
+        return "The encrypted connection failed. Check the SSL mode and any required CA certificate."
+    if isinstance(error, psycopg.errors.ConnectionTimeout) or any(
+        phrase in message for phrase in ("timeout", "timed out")
+    ):
+        return "The connection timed out. Check whether the runtime can reach the pooler on port 5432."
+    if any(phrase in message for phrase in ("connection refused", "network is unreachable",
+                                             "no route to host", "connection reset")):
+        return "The runtime could not reach the pooler. Check TCP access on port 5432."
+    return "The database driver could not open the pooler connection. Check pooler availability and access."
+
+
 @contextmanager
 def checkpoint_session(uri: str, *, local_test: bool = False):
-    """Reuse one database connection for the lifetime of the compiled graph."""
+    """Initialize and retain one connection for the compiled graph session."""
+    parameters = _checkpoint_connection_parameters(uri, local_test)
     try:
-        info = conninfo_to_dict(uri)
-        host = info.get("host", "")
-        database = info.get("dbname", "")
-        if local_test:
-            valid = host in {"127.0.0.1", "::1", "localhost"} and bool(database)
-        else:
-            valid = (uri.lower().startswith(("postgresql://", "postgres://"))
-                     and host.endswith(".pooler.supabase.com")
-                     and info.get("user", "").endswith(".fqztfufxfwsacmkthjsq")
-                     and info.get("port") == "5432"
-                     and info.get("sslmode") in {"require", "verify-ca", "verify-full"})
-        if not valid or any(key in info for key in ("hostaddr", "service", "servicefile")):
-            raise ValueError
         connection = psycopg.connect(
-            uri, autocommit=True, prepare_threshold=None, row_factory=dict_row,
-            connect_timeout=10, options="-c search_path=inventory_checkpoints,pg_catalog",
+            **parameters, autocommit=True, prepare_threshold=None, row_factory=dict_row,
+            connect_timeout=10, options="",
         )
-    except Exception:
-        raise RuntimeError("Configure SUPABASE_DB_URI for the selected project session pooler, port 5432, with SSL") from None
+    except Exception as error:
+        detail = _checkpoint_connection_diagnostic(error)
+        raise RuntimeError(f"Checkpoint connection failed. {detail}") from None
 
     try:
         try:
+            connection.execute("SET search_path TO inventory_checkpoints, pg_catalog")
+        except Exception:
+            raise RuntimeError("Checkpoint session setup failed. Could not set the session search path.") from None
+        try:
             check_checkpoint_version(connection)
         except Exception:
-            raise RuntimeError("Cannot verify the pre-applied checkpoint schema and versions 0 through 9") from None
+            raise RuntimeError(
+                "Checkpoint session verification failed. Check schema access and pre-applied versions 0 through 9."
+            ) from None
         yield connection, PostgresSaver(connection)
     finally:
         connection.close()
