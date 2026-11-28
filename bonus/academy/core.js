@@ -1,9 +1,9 @@
 "use strict";
 const Academy = (() => {
   const modules = [
-    "Meet the Inventory Agent", "Database and Supabase", "Demand, EOQ and Inventory Calculations",
-    "Understanding the 13 Tools", "LangGraph Architecture", "Smart Order Planning",
-    "Budget and Database Safety", "Memory, Persistence and Idempotency", "Prompt Injection Lab", "Final Challenge"
+    "היכרות עם סוכן המלאי", "מסד נתונים ו־Supabase", "ביקוש, EOQ וחישובי מלאי",
+    "היכרות עם 13 הכלים", "מבנה הסוכן ב־LangGraph", "תכנון הזמנות",
+    "תקציב והגנה על הנתונים", "זיכרון, התמדה ו־Idempotency", "מעבדת Prompt Injection", "אתגר מסכם"
   ];
   const defaults = {demand:1000, fee:10, holding:2, moq:60, pack:12, price:5,
                     discount:true, threshold:120, discountPrice:4.85};
@@ -20,7 +20,7 @@ const Academy = (() => {
         x.holding === 0 || x.price === 0 || x.discountPrice === 0 ||
         !["moq","pack","threshold"].every(key => Number.isSafeInteger(x[key]) && x[key] > 0) ||
         (x.discount && x.discountPrice > x.price)) {
-      throw new RangeError("Use finite nonnegative demand and fee, positive costs and whole-number order rules. The tier price must be at or below the base price.");
+      throw new RangeError("הזינו ביקוש ודמי הזמנה שאינם שליליים, עלויות חיוביות ומגבלות כמות במספרים שלמים. המחיר בהנחה לא יכול לעלות על מחיר הבסיס.");
     }
     const theoretical = eoq(x);
     const snap = q => Math.ceil(Math.max(x.moq, q) / x.pack) * x.pack;
@@ -58,42 +58,42 @@ const Academy = (() => {
 
   const questions = {
     m1:[
-      {prompt:"Code reading · The write guard sees allow_replenishment = False. What happens to a proposed draft?",
-       options:["The tool rejects the draft before calling PostgreSQL.","The tool reserves money and waits for approval.","The supplier message can override the flag."], answer:0,
-       feedback:"The graph blocks order writes on an analysis-only turn. The supplier message is evidence and has no authority to change that flag."},
-      {prompt:"Prediction · The model asks for a supplier lookup. Where does LangGraph go next?",
-       options:["END, because the model has spoken.","ToolNode, then back to the agent with the result.","PostgreSQL writes an order automatically."], answer:1,
-       feedback:"The conditional route sees a tool call. ToolNode runs the tool and adds its result to the messages, then control returns to the agent."},
-      {prompt:"Debugging · A model quote looks right, but two drafts reserve the same balance. Where belongs the shared-budget check?",
-       options:["Only in the model prompt.","Only in the displayed quote.","In the PostgreSQL draft transaction while the shared row is locked."], answer:2,
-       feedback:"A quote uses a snapshot. A lock lets the second transaction check the balance after the first reservation is visible."},
-      {prompt:"Scenario · North reports a 21-day delay. Who interprets the notice and who controls the allowed price?",
-       options:["The model interprets the notice; SQL recalculates the draft price.","The supplier note controls both.","The graph calculates the price from the note."], answer:0,
-       feedback:"The model can explain why the notice matters and choose a tool. SQL uses trusted supplier offers to price drafts."}
+      {prompt:"קריאת קוד: מה קורה לטיוטה כשהבדיקה בגרף מקבלת ⁦allow_replenishment = False⁩?",
+       options:["הטיוטה נדחית לפני הקריאה למסד הנתונים.","הכלי שומר תקציב וממתין לאישור.","הודעת הספק יכולה לשנות את ההגדרה."], answer:0,
+       feedback:"במצב ניתוח בלבד הגרף חוסם יצירה או שליחה של הזמנות. הודעת הספק מספקת מידע, ואינה מעניקה הרשאה."},
+      {prompt:"חיזוי: המודל מבקש לבדוק ספק. לאן ⁦LangGraph⁩ יעבור עכשיו?",
+       options:["לצומת הסיום ⁦END⁩, כי המודל כבר הגיב.","ל־⁦ToolNode⁩, ואז בחזרה לסוכן עם התוצאה.","מסד הנתונים יוצר הזמנה באופן אוטומטי."], answer:1,
+       feedback:"הגרף מזהה קריאה לכלי. ⁦ToolNode⁩ מפעיל אותו ומוסיף את התוצאה לשיחה. אחר כך חוזרים לסוכן."},
+      {prompt:"איתור תקלה: הצעת המחיר נראית תקינה, אבל שתי טיוטות מסתמכות על אותה יתרה. איפה צריך לבדוק את התקציב המשותף?",
+       options:["רק בהנחיות למודל.","רק בתצוגת הצעת המחיר.","בפעולת יצירת הטיוטה ב־⁦PostgreSQL⁩, בזמן שהשורה המשותפת נעולה."], answer:2,
+       feedback:"הצעת מחיר מסתמכת על תמונת המצב בזמן החישוב. עם נעילה, הבקשה השנייה בודקת את היתרה אחרי שהתקציב להזמנה הראשונה כבר נשמר."},
+      {prompt:"תרחיש: הספק ⁦North⁩ מדווח על עיכוב של 21 יום. מי מפרש את ההודעה ומי קובע את המחיר המותר?",
+       options:["המודל מפרש את ההודעה, ו־⁦SQL⁩ מחשב מחדש את מחיר הטיוטה.","הודעת הספק קובעת את שניהם.","הגרף מחשב את המחיר מתוך ההודעה."], answer:0,
+       feedback:"המודל יכול להסביר למה ההודעה חשובה ולבחור כלי. מסד הנתונים מחשב את מחיר הטיוטה לפי הצעות הספק השמורות בו."}
     ],
     lab:[
-      {prompt:"Prediction · With demand 1,000 per year, cost $10 per order, and $2 holding per unit per year, what is the raw EOQ?",
-       options:["50 units","100 units","200 units"], answer:1,
-       feedback:"√(2 × 1,000 × 10 ÷ 2) = 100 units. Constraints and purchase prices are considered afterward."},
-      {prompt:"Code reading · MOQ is 60 and a pack contains 12. Which choice is feasible?",
-       options:["59 units","100 units","108 units"], answer:2,
-       feedback:"108 is at least 60 and is divisible by 12. The theoretical EOQ of 100 does not fit into whole packs."},
-      {prompt:"Scenario · An all-unit discount starts at 120 units. How many units get the lower price in a 120-unit order?",
-       options:["All 120 units","Only the final unit","None until the order is larger than 120"], answer:0,
-       feedback:"The condition is quantity at least 120. Once it is met, the tier price applies to every unit."}
+      {prompt:"חיזוי: הביקוש הוא 1,000 יחידות בשנה, הזמנה עולה 10 דולר והחזקת יחידה עולה 2 דולר לשנה. מהו ה־⁦EOQ⁩ התיאורטי?",
+       options:["50 יחידות","100 יחידות","200 יחידות"], answer:1,
+       feedback:"⁦√(2 × 1,000 × 10 ÷ 2) = 100⁩ יחידות. רק לאחר מכן בודקים את מגבלות הכמות ואת מחירי הרכישה."},
+      {prompt:"קריאת קוד: כמות ההזמנה המזערית (⁦MOQ⁩) היא 60 יחידות, ובכל אריזה יש 12. איזו כמות עומדת בתנאים?",
+       options:["59 יחידות","100 units","108 יחידות"], answer:2,
+       feedback:"108 גדולה מ־60 ומתחלקת ב־12. הכמות התיאורטית, 100, אינה מתחלקת לאריזות שלמות."},
+      {prompt:"תרחיש: הנחה על כל היחידות מתחילה מ־120 יחידות. על כמה יחידות יחול המחיר המוזל בהזמנה של 120?",
+       options:["כל 120 היחידות","רק היחידה האחרונה","אף יחידה, עד שכמות ההזמנה תעלה על 120"], answer:0,
+       feedback:"התנאי הוא הזמנה של 120 יחידות לפחות. מרגע שעומדים בתנאי, המחיר המוזל חל על כל היחידות."}
     ]
   };
 
   const tasks = [
-    {prompt:"Interpret North’s free-text delay notice", answer:"Model", reason:"The model interprets the evidence and can recommend comparing suppliers."},
-    {prompt:"Calculate EOQ for the given demand and costs", answer:"Python tools", reason:"The same inputs give the same result under a fixed formula."},
-    {prompt:"Route a tool call back to the agent with its result", answer:"LangGraph", reason:"The graph runs the tool node and routes execution back."},
-    {prompt:"Reject concurrent drafts that exceed the shared budget", answer:"PostgreSQL", reason:"The database locks the shared state and checks funds before reserving them."}
+    {prompt:"לפרש את הודעת העיכוב של הספק ⁦North⁩", answer:"מודל השפה", reason:"מודל השפה מפרש את המידע ויכול להמליץ להשוות בין ספקים."},
+    {prompt:"לחשב ⁦EOQ⁩ לפי הביקוש והעלויות", answer:"כלי Python", reason:"נוסחה קבועה נותנת אותה תוצאה כשמזינים אותם ערכים."},
+    {prompt:"להחזיר את תוצאת הכלי לסוכן", answer:"LangGraph", reason:"הגרף מפעיל את צומת הכלים ומחזיר את הביצוע לסוכן."},
+    {prompt:"לדחות טיוטות מקבילות שחורגות מהתקציב המשותף", answer:"PostgreSQL", reason:"מסד הנתונים נועל את שורת המצב המשותף ובודק את היתרה לפני שמירת התקציב."}
   ];
 
   function progress(value = {}) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("Use a progress object.");
-    if (value.version !== undefined && value.version !== 1) throw new TypeError("Unsupported progress file version.");
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("יש להדביק נתוני התקדמות בפורמט JSON.");
+    if (value.version !== undefined && value.version !== 1) throw new TypeError("גרסת נתוני ההתקדמות אינה נתמכת.");
     const result = {version:1, answers:{}};
     for (const [section, items] of Object.entries(questions)) {
       result.answers[section] = {};

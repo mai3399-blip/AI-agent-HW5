@@ -1,4 +1,10 @@
-# Inventory Agent Academy curriculum
+# תוכנית הלמידה · האקדמיה לסוכן המלאי
+
+## דרישת שפה לכל התוכן הלימודי
+
+כל המודולים, התרגילים, המשוב ומבחן הסיום יוצגו בעברית ברורה, בכיוון ימין לשמאל. בכל הופעה ראשונה של מונח מרכזי יוצג הסבר בעברית לצד השם המקצועי באנגלית. דוגמאות קוד, שמות פונקציות, מזהים, SQL ונוסחאות יישארו בצורתם המקורית ומשמאל לימין.
+
+בכל מודול יהיו 3–5 שאלות עם הסבר לאחר כל בחירה. התלמידים יוכלו לעבור בין מודולים, לענות שוב ולייצא את ההתקדמות ל־JSON. מבחן הסיום יכלול 20 שאלות וציון מעבר מומלץ של 80%. מפרט התוכן שמופיע בהמשך משמש מפת ייחוס למקורות המטלה ולבניית השיעורים בעברית.
 
 The curriculum follows the instructor's Goal on page 1 and Learning Checkpoints on page 8. Each module begins with a prediction and ends with an explanation tied to the original source. The answers below are the feedback the future notebook will reveal after an attempt.
 

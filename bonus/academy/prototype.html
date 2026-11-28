@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Inventory Agent Academy</title>
+<title>האקדמיה לסוכן המלאי</title>
 <style>
 :root { color-scheme:light; --ink:#182639; --muted:#485970; --line:#d9e3ef; --panel:#fff; --back:#eef4f9; --navy:#14283e; --teal:#07695e; }
 * { box-sizing:border-box; }
-body { margin:0; background:var(--back); color:var(--ink); font:16px/1.54 system-ui,sans-serif; }
+body { margin:0; background:var(--back); color:var(--ink); font:16px/1.54 Arial, "Noto Sans Hebrew", system-ui, sans-serif; }
 h1,h2,h3,p { margin:0 0 .65rem; }
-h1 { font-size:clamp(1.8rem,4vw,3rem); line-height:1.13; letter-spacing:-.035em; }
+h1 { font-size:clamp(1.8rem,4vw,3rem); line-height:1.13; letter-spacing:normal; }
 h2 { font-size:1.6rem; } h3 { font-size:1.15rem; }
 small,.muted { color:var(--muted); }
 header { padding:1rem clamp(1rem,4vw,3rem); display:flex; align-items:center; gap:.85rem; background:var(--navy); color:white; }
@@ -31,13 +31,13 @@ button.primary { color:white; background:var(--teal); border-color:var(--teal); 
 button:disabled { opacity:.55; cursor:default; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline:3px solid #9a5100; outline-offset:2px; }
 nav { display:grid; gap:.35rem; margin-top:.7rem; }
-nav button { text-align:left; display:flex; gap:.5rem; align-items:baseline; font-size:.9rem; }
+nav button { text-align:start; display:flex; gap:.5rem; align-items:baseline; font-size:.9rem; }
 nav button[aria-current="page"] { background:#e2f3ed; border-color:var(--teal); font-weight:650; }
 nav button span:first-child { font-size:.78rem; color:var(--teal); font-weight:750; min-width:1.25rem; }
 .flow { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; margin:.8rem 0; }
 .flow button[aria-pressed="true"] { background:var(--teal); color:white; border-color:var(--teal); }
 .controls { display:flex; flex-wrap:wrap; gap:.45rem; margin:.65rem 0; }
-.trace { background:#e8f5f2; padding:1rem; border-radius:10px; border-left:4px solid var(--teal); }
+.trace { background:#e8f5f2; padding:1rem; border-radius:10px; border-inline-start:4px solid var(--teal); }
 .controls + .trace { margin-top:.65rem; }
 progress { width:100%; accent-color:var(--teal); }
 pre { overflow:auto; background:#172c40; color:#eaf4fa; border-radius:9px; padding:1rem; font-size:.86rem; }
@@ -61,107 +61,114 @@ figure { min-width:0; margin:0; background:#f3f6fa; border-radius:10px; padding:
 figcaption { font-weight:700; font-size:.92rem; }
 [hidden] { display:none !important; }
 @media(max-width:720px) { .shell { grid-template-columns:1fr; padding:.65rem; } nav {grid-template-columns:1fr 1fr;} }
+main { min-width:0; }
+nav button span:last-child { overflow-wrap:anywhere; }
+pre, code, .ltr, input[type="number"], textarea { direction:ltr; unicode-bidi:isolate; }
+pre, input[type="number"], textarea { text-align:left; }
+.ltr { display:inline-block; }
+.table-wrap { max-width:100%; }
+@media(max-width:430px) { nav { grid-template-columns:1fr; } header { padding:.7rem; } .card { padding:.8rem; } }
 </style>
 </head>
 <body>
-<header><div class="mark" aria-hidden="true">IA</div><div><strong>Inventory Agent Academy</strong><span>Learn, Experiment &amp; Test Yourself</span></div></header>
+<header><div class="mark" aria-hidden="true">IA</div><div><strong>האקדמיה לסוכן המלאי</strong><span>לומדים, מתנסים ובודקים את עצמנו</span></div></header>
 <div class="shell">
-<aside aria-label="Academy navigation">
-  <h2>Learning path</h2>
-  <label for="progress">Module progress</label><progress id="progress" max="10" value="0"></progress>
+<aside aria-label="ניווט באקדמיה">
+  <h2>מסלול הלמידה</h2>
+  <label for="progress">התקדמות במודולים</label><progress id="progress" max="10" value="0"></progress>
   <p id="progress-text" class="muted" aria-live="polite"></p>
-  <nav id="navigation" aria-label="Modules"></nav>
-  <details><summary>Save or restore progress</summary>
-    <p>Export your answers as JSON text. Keep a copy, then paste it here in a new session and select Import.</p>
-    <label for="progress-json">Progress JSON</label>
+  <nav id="navigation" aria-label="מודולים"></nav>
+  <details><summary>שמירה או שחזור של ההתקדמות</summary>
+    <p>אפשר לייצא תשובות בתור טקסט בפורמט <bdi dir="ltr">JSON</bdi>, פורמט לשמירת נתונים מובנים. שמרו עותק. בהפעלה חדשה הדביקו אותו כאן ובחרו בייבוא.</p>
+    <label for="progress-json">נתוני התקדמות בפורמט JSON</label>
     <textarea id="progress-json" rows="5"></textarea>
-    <div class="controls"><button id="export">Export JSON</button><button id="import">Import JSON</button></div>
+    <div class="controls"><button id="export">ייצוא JSON</button><button id="import">ייבוא JSON</button></div>
     <p id="progress-message" role="status"></p>
   </details>
 </aside>
 <main id="main">
   <section id="home" class="card hero">
-    <h1 tabindex="-1">Understand the agent you built</h1>
-    <p>Follow a request from the first message to the final database check. Then use the EOQ lab to see how order-size rules change an inventory decision.</p>
-    <div class="controls"><button data-open="m1">Start Module 1</button><button data-open="m3">Open the EOQ lab</button></div>
+    <h1 tabindex="-1">להבין את סוכן המלאי שבניתם</h1>
+    <p>עקבו אחר בקשת מלאי, מההודעה הראשונה ועד לבדיקה במסד הנתונים. לאחר מכן התנסו במעבדת <bdi dir="ltr">EOQ</bdi>, הכמות הכלכלית להזמנה, וראו כיצד מגבלות הכמות משפיעות על ההחלטה.</p>
+    <div class="controls"><button data-open="m1">לתחילת מודול 1</button><button data-open="m3">למעבדת EOQ</button></div>
   </section>
   <section id="start-guide" class="card">
-    <h2>How to use this notebook</h2>
+    <h2>איך משתמשים במחברת</h2>
     <div class="grid">
-      <div><h3>Explore freely</h3><p>Start with the lesson or jump to EOQ. Other modules show their planned scope.</p></div>
-      <div><h3>Predict, then check</h3><p>Try each question as often as you like. Feedback explains both correct and incorrect choices.</p></div>
-      <div><h3>Keep your place</h3><p>Progress stays in this session. Export JSON before a restart if you want to restore your answers.</p></div>
+      <div><h3>בחירת מסלול</h3><p>אפשר להתחיל בשיעור הראשון או לעבור ישר למעבדת EOQ. בשאר המודולים מוצגת תצוגה מקדימה.</p></div>
+      <div><h3>קודם מנבאים, אחר כך בודקים</h3><p>אפשר לנסות כל שאלה שוב ושוב. המשוב מסביר גם תשובות נכונות וגם תשובות שגויות.</p></div>
+      <div><h3>שמירת ההתקדמות</h3><p>ההתקדמות נשמרת בהפעלה הנוכחית. כדי לשחזר את התשובות אחרי הפעלה מחדש, ייצאו תחילה את נתוני ה־JSON.</p></div>
     </div>
-    <small>These are local educational simulations. The notebook uses no model, database connection or account credentials.</small>
+    <small>התרגילים מדמים את הפעולות לצורכי לימוד. המחברת פועלת ללא מודל, חיבור למסד נתונים או פרטי גישה.</small>
   </section>
   <div id="m1" hidden>
     <section class="card">
-      <h1 tabindex="-1">Meet the Inventory Agent</h1>
-      <p>A small business needs enough paper, pens and other supplies to meet demand without buying too much. A cheap supplier may arrive late, a one-time sale can distort a forecast, and the buyers share a limited budget.</p>
-      <p>An <strong>AI agent</strong> uses a language model to decide which step to take next and can call tools to do work. This assignment uses an agent because the useful next step depends on the evidence and the request. A short report and a replenishment request need different actions.</p>
+      <h1 tabindex="-1">היכרות עם סוכן המלאי</h1>
+      <p>עסק קטן צריך מספיק נייר, עטים וציוד נוסף כדי לעמוד בביקוש בלי לקנות יותר מדי. ספק זול עלול לאחר, מכירה חד־פעמית יכולה להשפיע על התחזית, וכל הקונים חולקים תקציב מוגבל.</p>
+      <p><strong>סוכן בינה מלאכותית</strong> משתמש במודל שפה כדי לבחור את הצעד הבא. בעת הצורך הוא מבקש להפעיל פונקציה מוגדרת. פעולה זו נקראת <bdi dir="ltr">Tool Calling</bdi>, או קריאה לכלי. במטלה הזו הצעד הבא תלוי בבקשה ובעובדות שהסוכן מצא: דוח מצב קצר ובקשה לחידוש מלאי מצריכים פעולות שונות.</p>
       <div class="grid" id="roles">
-        <div class="card"><h3>Language model (LLM)</h3><p>A large language model reads the request, interprets the supplier message, chooses tools, and explains its recommendation.</p></div>
-        <div class="card"><h3>Python tools</h3><p>Named functions with checked inputs. The same data and settings produce the same calculation.</p></div>
-        <div class="card"><h3>LangGraph</h3><p>Moves between the agent and its tools, adds results to the conversation, and stops when the agent finishes.</p></div>
-        <div class="card"><h3>PostgreSQL</h3><p>Stores inventory and conversations. It recalculates draft prices and checks quantity limits and the shared budget.</p></div>
+        <div class="card"><h3>מודל שפה גדול <bdi dir="ltr">(LLM)</bdi></h3><p>קורא את הבקשה, מפרש את הודעת הספק, בוחר כלים ומסביר את ההמלצה.</p></div>
+        <div class="card"><h3>כלי <bdi dir="ltr">Python</bdi></h3><p>פונקציות בעלות שם שבודקות את הקלט. אותם נתונים ואותן הגדרות מניבים אותו חישוב.</p></div>
+        <div class="card"><h3>LangGraph</h3><p>ספרייה שמתאמת את הצעדים: מעבר מהסוכן לכלים, הוספת התוצאות לשיחה ועצירה כשהסוכן מסיים.</p></div>
+        <div class="card"><h3>PostgreSQL</h3><p>מסד הנתונים ששומר את המלאי ואת השיחות. הוא מחשב מחדש את מחיר הטיוטה ובודק את מגבלות הכמות ואת התקציב המשותף.</p></div>
       </div>
-      <p>Supabase hosts the PostgreSQL database for this assignment and lets the Python tools call named database functions. A draft is a proposed order that reserves budget and quantity. The model can suggest a supplier or request a draft. Its recommendation cannot guarantee the price, stock, available budget, or delivery outcome. A valid-looking number also cannot establish that a user authorized an order.</p>
+      <p><bdi dir="ltr">Supabase</bdi> הוא השירות שמארח את מסד הנתונים <bdi dir="ltr">PostgreSQL</bdi> של המטלה ומאפשר לכלים לקרוא לפונקציה בשמה. קריאה כזו נקראת <bdi dir="ltr">RPC</bdi>. טיוטה היא הזמנה מוצעת ששומרת עבורה תקציב ומקום במגבלת הכמות. המודל יכול להמליץ על ספק או לבקש טיוטה, אך אינו יכול להבטיח מחיר, מלאי, תקציב פנוי או אספקה. גם כמות שנראית תקינה אינה מוכיחה שהמשתמש אישר הזמנה.</p>
     </section>
     <section class="card">
-      <h2>Follow one simulated request</h2>
-      <p>Select a step in the diagram or use Play. This scripted example illustrates the path used for a price quote and a permitted draft.</p>
-      <div class="flow" id="flow" aria-label="Interactive architecture steps"></div>
+      <h2>מעקב אחר בקשה מדומה</h2>
+      <p>בחרו שלב בתרשים או לחצו על הפעלה. ההדמיה מציגה את המסלול לקבלת הצעת מחיר וליצירת טיוטה כשהפעולה מותרת.</p>
+      <div class="flow" id="flow" aria-label="שלבי התרשים האינטראקטיבי"></div>
       <div class="controls">
-        <button id="previous-step">Previous</button><button id="next-step">Next</button>
-        <button id="play">Play</button><button id="pause">Pause</button><button id="reset-step">Reset</button>
+        <button id="previous-step">הקודם</button><button id="next-step">הבא</button>
+        <button id="play">הפעלה</button><button id="pause">השהיה</button><button id="reset-step">חזרה להתחלה</button>
       </div>
       <div class="trace" aria-live="polite"><h3 id="trace-title"></h3><p id="trace-text"></p></div>
     </section>
     <section class="card">
-      <h2>Read the original code in three steps</h2>
-      <details open><summary>1. Route the tool result back to the model</summary>
+      <h2>קריאת הקוד המקורי בשלושה צעדים</h2>
+      <details open><summary>1. החזרת תוצאת הכלי למודל</summary>
         <pre><code>graph.add_edge("tools", "agent")</code></pre>
-        <p><strong>Input:</strong> the result added by ToolNode. <strong>Next:</strong> the agent reads the updated conversation and can answer or choose another tool. Source: <code>inventory_agent.py</code>, <code>build_graph</code>.</p>
+        <p><strong>קלט</strong> התוצאה שהוסיף <code>ToolNode</code>, הרכיב שמפעיל את הכלי. <strong>הצעד הבא</strong> הסוכן קורא את השיחה המעודכנת ויכול להשיב או לבחור כלי נוסף. הקוד נמצא ב־<code>build_graph</code> שבקובץ <code>inventory_agent.py</code>.</p>
       </details>
-      <details><summary>2. Block a draft on an analysis-only turn</summary>
+      <details><summary>2. חסימת טיוטה בבקשת ניתוח בלבד</summary>
         <pre><code>if config.get("allow_replenishment") is not True:</code></pre>
-        <p><strong>Input:</strong> the operator-selected turn mode. <strong>Result:</strong> the graph guard rejects order creation or sending before calling the write tool. Supplier text cannot set this flag. Source: <code>inventory_agent.py</code>, <code>guard</code>.</p>
+        <p><strong>קלט</strong> מצב הפעולה שנבחר במחברת. <strong>תוצאה</strong> הבדיקה בגרף חוסמת יצירה או שליחה של הזמנה לפני הפעלת כלי הכתיבה. הודעת ספק אינה יכולה לשנות את ההגדרה. הקוד נמצא ב־<code>guard</code> שבקובץ <code>inventory_agent.py</code>.</p>
       </details>
-      <details><summary>3. Make simultaneous drafts take turns</summary>
+      <details><summary>3. בדיקת טיוטות במקביל לפי סדר</summary>
         <pre><code>select * into state from inventory.demo_state where singleton for update;</code></pre>
-        <p><strong>Input:</strong> the one shared demo-state row. <strong>Action:</strong> PostgreSQL locks it, then checks trusted prices, caps, and budget in the transaction. A competing transaction waits. Source: <code>migrations/01_inventory_stage_one.sql</code>, <code>inventory_create_draft</code>.</p>
+        <p><strong>קלט</strong> שורה אחת עם מצב ההדגמה המשותף. <strong>פעולה</strong> מסד הנתונים נועל את השורה ובודק מחיר, מגבלות ותקציב כחלק מפעולה אחת. בקשה מקבילה ממתינה. הקוד נמצא ב־<code>inventory_create_draft</code> שבקובץ <code>migrations/01_inventory_stage_one.sql</code>.</p>
       </details>
     </section>
-    <section class="card"><h2>Who does this?</h2><p>Classify each task. Feedback appears as soon as you choose.</p><div id="classification"></div></section>
-    <section class="card"><h2>Module 1 knowledge check</h2><div id="quiz-m1"></div></section>
+    <section class="card"><h2>מי אחראי לכל פעולה?</h2><p>בחרו את הרכיב האחראי לכל משימה. המשוב מופיע מיד אחרי הבחירה.</p><div id="classification"></div></section>
+    <section class="card"><h2>בדיקת ידע למודול 1</h2><div id="quiz-m1"></div></section>
   </div>
   <div id="m3" hidden>
     <section class="card">
-      <h1 tabindex="-1">EOQ interactive lab</h1>
-      <p>Economic order quantity (EOQ) estimates how many units to buy per order. Small orders increase the number of ordering fees. Large orders increase the average inventory you pay to hold.</p>
-      <p><strong>Raw EOQ = √(2 × annual demand × ordering cost ÷ annual holding cost per unit).</strong> A minimum order quantity (MOQ) sets the smallest order. A pack sets the quantity increment. An all-unit discount changes the price of every unit once the threshold is reached.</p>
-      <p class="muted">This single-supplier exercise uses the holding cost you enter for the base price and scales it with the discounted unit price. It uses JavaScript numeric estimates, a single optional tier, and excludes shipping, supplier merchandise minima and run caps. The assignment uses Decimal and checks those extra basket constraints. The theoretical EOQ uses the base holding cost.</p>
+      <h1 tabindex="-1">מעבדה אינטראקטיבית לחישוב EOQ</h1>
+      <p>כמות כלכלית להזמנה (<bdi dir="ltr">EOQ</bdi>) היא אומדן של מספר היחידות שכדאי להזמין בכל פעם. הזמנות קטנות מחייבות תשלום דמי הזמנה בתדירות גבוהה יותר. הזמנות גדולות מגדילות את המלאי הממוצע שעולה כסף להחזיק.</p>
+      <p><strong class="ltr" aria-label="נוסחה: שורש של פעמיים הביקוש השנתי כפול עלות ההזמנה, חלקי עלות ההחזקה השנתית ליחידה">EOQ = √(2 × D × S ÷ H)</strong><br><bdi dir="ltr">D</bdi> הוא הביקוש השנתי, <bdi dir="ltr">S</bdi> עלות הזמנה אחת, ו־<bdi dir="ltr">H</bdi> עלות החזקה שנתית ליחידה. <bdi dir="ltr">MOQ</bdi> הוא מספר היחידות המזערי להזמנה. גודל האריזה קובע בכמה יחידות אפשר להגדיל את הכמות. כשההזמנה מגיעה לסף הנחה, המחיר המוזל חל על כל היחידות.</p>
+      <p class="muted">במעבדה מדמים ספק אחד. עלות ההחזקה שהזנתם מתייחסת למחיר הבסיס, והיא משתנה באופן יחסי למחיר המוזל. המעבדה משתמשת בקירוב מספרי של <bdi dir="ltr">JavaScript</bdi> וכוללת מדרגת הנחה אחת לבחירה. במטלה משתמשים ב־<code>Decimal</code>, סוג מספר עשרוני, ובודקים גם משלוח, סכום מזערי להזמנה ומגבלות כמות לתרחיש. החישוב התיאורטי כאן משתמש בעלות ההחזקה לפני ההנחה.</p>
     </section>
     <section class="card">
-      <h2>Change the order rules</h2>
+      <h2>שינוי תנאי ההזמנה</h2>
       <form id="eoq-inputs">
         <div id="lab-fields" class="form-grid"></div>
-        <label class="choice"><input id="discount" type="checkbox" checked> Apply the all-unit discount</label>
+        <label class="choice"><input id="discount" type="checkbox" checked> החלת הנחה על כל היחידות</label>
       </form>
       <p id="lab-error" role="status"></p>
       <div class="grid" id="eoq-metrics" aria-live="polite"></div>
-      <p class="muted">The three charts use different vertical scales. Total includes buying the year’s demand, ordering fees, and holding cost. The curves show reference quantities, the gold dot marks the recommended candidate, and the table lists feasible candidates.</p>
+      <p class="muted">לכל תרשים קנה מידה אנכי משלו. העלות הכוללת כוללת רכישה לפי הביקוש השנתי, דמי הזמנה ועלות החזקה. העקומות מציגות כמויות להשוואה. הנקודה הזהובה מסמנת את הכמות המומלצת, ובטבלה מופיעות הכמויות שעומדות בתנאים.</p>
       <div class="grid" id="charts">
-        <figure><figcaption>Ordering cost (USD/year)</figcaption><canvas data-key="ordering" aria-hidden="true"></canvas></figure>
-        <figure><figcaption>Holding cost (USD/year)</figcaption><canvas data-key="holding" aria-hidden="true"></canvas></figure>
-        <figure><figcaption>Total cost (USD/year)</figcaption><canvas data-key="total" aria-hidden="true"></canvas></figure>
+        <figure><figcaption>עלות הזמנות (דולר לשנה)</figcaption><canvas data-key="ordering" aria-hidden="true"></canvas></figure>
+        <figure><figcaption>עלות החזקה (דולר לשנה)</figcaption><canvas data-key="holding" aria-hidden="true"></canvas></figure>
+        <figure><figcaption>עלות כוללת (דולר לשנה)</figcaption><canvas data-key="total" aria-hidden="true"></canvas></figure>
       </div>
-      <div class="table-wrap"><table><caption>Feasible candidates, lowest total first</caption>
-        <thead><tr><th>Units</th><th>Unit price</th><th>Ordering/year</th><th>Holding/year</th><th>Total/year</th></tr></thead>
+      <div class="table-wrap"><table><caption>כמויות שעומדות בתנאים, לפי העלות הכוללת מהנמוכה לגבוהה</caption>
+        <thead><tr><th>יחידות</th><th>מחיר ליחידה</th><th>הזמנות לשנה</th><th>החזקה לשנה</th><th>סך הכול לשנה</th></tr></thead>
         <tbody id="candidates"></tbody>
       </table></div>
     </section>
-    <section class="card"><h2>Predict before you calculate</h2><div id="quiz-lab"></div></section>
+    <section class="card"><h2>נסו לנבא לפני החישוב</h2><div id="quiz-lab"></div></section>
   </div>
   <section id="preview" class="card" hidden><h1 id="preview-title" tabindex="-1"></h1><p id="preview-copy"></p></section>
 </main>

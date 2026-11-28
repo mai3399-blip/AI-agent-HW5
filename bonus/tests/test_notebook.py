@@ -52,11 +52,20 @@ class NotebookTests(unittest.TestCase):
         self.assertNotIn("<script src=", frame.frames[0]["srcdoc"])
         self.assertNotRegex(frame.frames[0]["srcdoc"], r"(OPENAI_API_KEY|SUPABASE_KEY|supabase\.co)")
 
+    def test_hebrew_markdown_fallback_is_rtl_and_code_is_ltr(self):
+        for index in (0, 2):
+            markdown = "".join(self.book["cells"][index]["source"])
+            self.assertIn('<div dir="rtl" lang="he">', markdown)
+            self.assertRegex(markdown, r"[\u0590-\u05ff]")
+        fallback = "".join(self.book["cells"][2]["source"])
+        self.assertIn('<pre dir="ltr"', fallback)
+        self.assertIn('EOQ = √(2 × D × S ÷ H)', fallback)
+
     def test_manual_fallback_executes_and_matches_reference(self):
         stream = io.StringIO()
         with redirect_stdout(stream):
             exec(compile(self.cells[1], "manual lesson", "exec"), {})
-        self.assertIn("Theoretical EOQ: 100.00 units", stream.getvalue())
+        self.assertIn("EOQ תיאורטי: 100.00 יחידות", stream.getvalue())
         self.assertIn("120 |", stream.getvalue())
 
 

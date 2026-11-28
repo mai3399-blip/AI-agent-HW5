@@ -31,29 +31,40 @@ def code(source):
 
 def build_notebook():
     page = build_page()
-    opening = """# Inventory Agent Academy – Learn, Experiment & Test Yourself
-
-Run **Open the academy** to start. You can switch between the complete first module and the EOQ lab from the dashboard. The other modules are previews. Use **Export JSON** in the dashboard if you want to save your answers before restarting.
-
-The exercises use fictional data and simulated events. The original assignment remains separate. The notebook needs no credentials, network calls from the exercises, or additional package installation. If the dashboard does not appear, use the manual activities below."""
+    opening = """<div dir="rtl" lang="he">
+<h1>האקדמיה לסוכן המלאי – לומדים, מתנסים ובודקים את עצמנו</h1>
+<p>הפעילו את התא <strong>פתיחת האקדמיה</strong>. בתפריט שבצד ימין אפשר לעבור בין השיעור הראשון לבין מעבדת <bdi dir="ltr">EOQ</bdi>, הכמות הכלכלית להזמנה. יתר המודולים מוצגים כתצוגה מקדימה. כדי לשמור תשובות לפני הפעלה מחדש, השתמשו ב<strong>ייצוא JSON</strong> בתפריט ההתקדמות. זהו פורמט טקסט לנתונים מובנים.</p>
+<p>התרגילים משתמשים בנתונים בדיוניים ובפעולות מדומות. אין צורך בפרטי גישה, בהתקנת חבילות או בחיבור מהתרגילים לשירות חיצוני. אם הממשק לא מופיע, אפשר להמשיך לתרגול הידני בהמשך.</p>
+</div>"""
     iframe = (
-        '<iframe title="Inventory Agent Academy" sandbox="allow-scripts" '
+        '<iframe title="האקדמיה לסוכן המלאי" sandbox="allow-scripts" '
         'style="width:100%;height:960px;border:0;border-radius:12px" '
         f'srcdoc="{escape(page, quote=True)}"></iframe>'
     )
     frame_cell = (
-        "#@title Open the academy\n"
+        "#@title פתיחת האקדמיה\n"
         "from IPython.display import HTML, display\n"
         "display(HTML(" + repr(iframe) + "))"
     )
-    fallback = """## Manual alternatives
-
-**Module 1.** A small business needs enough office supplies within its budget. The model reads the user's request and supplier evidence and chooses what to ask next. LangGraph routes a tool call and returns its result. Deterministic Python tools calculate quantities and quotes. PostgreSQL locks the shared state and validates simulated writes.
-
-Read this sequence one step at a time: **Request → model → tool → result → model → answer**. Ask yourself what happens if the tool is a draft request in analysis-only mode. The graph guard blocks the write. Ask who handles two concurrent drafts looking at the same budget. The database transaction makes competing writes take turns. For the exact originals, the lesson excerpts are `graph.add_edge("tools", "agent")` in `inventory_agent.py` and `select * into state from inventory.demo_state where singleton for update;` in the inventory migration.
-
-**EOQ lab.** Predict the raw order size using annual demand 1,000, ordering cost $10 and annual holding cost $2 per unit. Run the cell below and change its inputs to see the result. The theoretical answer is 100 units. When a pack contains 12, 100 is not a whole number of packs. Compare nearby candidates and the discount threshold with the printed costs. The manual view uses one illustrative supplier, one all-unit tier, and no shipping or run caps."""
-    eoq_cell = """#@title Manual EOQ and feasible quantity comparison
+    fallback = """<div dir="rtl" lang="he">
+<h2>תרגול ידני אם הממשק אינו זמין</h2>
+<h3>מודול 1 · היכרות עם סוכן המלאי</h3>
+<p>עסק קטן צריך לשמור על מלאי מספיק בלי לחרוג מהתקציב. מודל השפה קורא את בקשת המשתמש ואת הודעת הספק ובוחר איזה כלי להפעיל. <bdi dir="ltr">LangGraph</bdi> מעביר את הביצוע לכלי ומחזיר את התוצאה. כלי <bdi dir="ltr">Python</bdi> מחשבים כמויות ועלויות לפי כללים קבועים. <bdi dir="ltr">PostgreSQL</bdi> שומר נתונים, נועל את שורת התקציב המשותף ובודק הזמנות מדומות.</p>
+<ol>
+<li>קראו לפי הסדר: בקשת משתמש, החלטת המודל, הפעלת כלי, קבלת תוצאה, תשובת המודל.</li>
+<li>נבאו מה יקרה אם המודל ינסה ליצור טיוטה בבקשת ניתוח בלבד. הבדיקה בגרף חוסמת את הכתיבה.</li>
+<li>שאלו מי מונע משתי בקשות מקבילות להשתמש באותו תקציב. מסד הנתונים גורם לבקשות להמתין זו לזו.</li>
+</ol>
+<p>קטעים מהקוד המקורי:</p>
+<pre dir="ltr" style="text-align:left"><code>graph.add_edge("tools", "agent")</code></pre>
+<pre dir="ltr" style="text-align:left"><code>select * into state from inventory.demo_state where singleton for update;</code></pre>
+<h3>מעבדת EOQ</h3>
+<p><bdi dir="ltr">EOQ</bdi> היא הכמות הכלכלית להזמנה. נסו לנבא את הכמות כשיש ביקוש שנתי של 1,000 יחידות, עלות הזמנה של 10 דולר ועלות החזקה שנתית של 2 דולר ליחידה.</p>
+<p dir="ltr" style="text-align:left"><code>EOQ = √(2 × D × S ÷ H)</code></p>
+<p>הפעילו את התא הבא ושנו את הערכים: <bdi dir="ltr">annual_demand</bdi> הוא הביקוש השנתי, <bdi dir="ltr">ordering_fee</bdi> הוא עלות הזמנה, <bdi dir="ltr">holding_per_unit</bdi> הוא עלות החזקה שנתית ליחידה, <bdi dir="ltr">minimum_quantity</bdi> הוא הכמות המזערית, <bdi dir="ltr">pack_size</bdi> הוא גודל האריזה, ו־<bdi dir="ltr">discount_starts</bdi> הוא סף ההנחה.</p>
+<p>הכמות התיאורטית היא 100 יחידות, ולכן היא אינה מתחלקת לאריזות של 12. השוו את המועמדות הקרובות ואת סף ההנחה לפי טבלת העלויות. הדוגמה מתייחסת לספק אחד ולמדרגת הנחה אחת שחלה על כל היחידות. אין בה עלות משלוח או מגבלת כמות לתרחיש.</p>
+</div>"""
+    eoq_cell = """#@title חישוב EOQ ידני והשוואת כמויות אפשריות
 from decimal import Decimal
 from math import ceil
 annual_demand = 1000  #@param {type:"integer"}
@@ -64,9 +75,9 @@ pack_size = 12  #@param {type:"integer"}
 discount_starts = 120  #@param {type:"integer"}
 D, S, H = map(lambda x: Decimal(str(x)), (annual_demand, ordering_fee, holding_per_unit))
 if D < 0 or S < 0 or H <= 0 or min(minimum_quantity, pack_size, discount_starts) <= 0:
-    raise ValueError("Use nonnegative demand and fee, positive holding cost, and positive whole-number rules.")
+    raise ValueError("הזינו ביקוש ודמי הזמנה שאינם שליליים, עלות החזקה חיובית ומגבלות כמות במספרים שלמים חיוביים.")
 if D == 0:
-    print("Theoretical EOQ: 0. No replenishment needed.")
+    print("EOQ תיאורטי: 0. אין צורך בחידוש מלאי.")
 else:
     raw = (2 * D * S / H).sqrt()
     snap = lambda q: ceil(max(q, minimum_quantity) / pack_size) * pack_size
@@ -75,8 +86,8 @@ else:
     discount_ideal = (2 * D * S / (H * tier_price / base_price)).sqrt()
     candidates = {snap(minimum_quantity), snap(raw), snap(raw) - pack_size,
                   snap(discount_starts), snap(discount_ideal), snap(discount_ideal) - pack_size}
-    print(f"Theoretical EOQ: {raw:.2f} units")
-    print("Units | Ordering/year | Holding/year | Total/year including purchases")
+    print(f"EOQ תיאורטי: {raw:.2f} יחידות")
+    print("יחידות | הזמנות לשנה | החזקה לשנה | סך הכול שנתי כולל רכישה")
     for q in sorted(q for q in candidates if q >= minimum_quantity):
         price = tier_price if q >= discount_starts else base_price
         ordering = D * S / q
