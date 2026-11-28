@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inventory Agent Academy</title>
+<style>
+:root { color-scheme:light; --ink:#182639; --muted:#485970; --line:#d9e3ef; --panel:#fff; --back:#eef4f9; --navy:#14283e; --teal:#07695e; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--back); color:var(--ink); font:16px/1.54 system-ui,sans-serif; }
+h1,h2,h3,p { margin:0 0 .65rem; }
+h1 { font-size:clamp(1.8rem,4vw,3rem); line-height:1.13; letter-spacing:-.035em; }
+h2 { font-size:1.6rem; } h3 { font-size:1.15rem; }
+small,.muted { color:var(--muted); }
+header { padding:1rem clamp(1rem,4vw,3rem); display:flex; align-items:center; gap:.85rem; background:var(--navy); color:white; }
+header span { display:block; color:#cde5e3; font-size:.85rem; }
+.mark { display:grid; place-items:center; width:2.4rem; height:2.4rem; background:#c5efe5; border-radius:10px; color:#135b50; font-weight:800; }
+.shell { margin:auto; max-width:1340px; padding:1.25rem; display:grid; grid-template-columns:minmax(220px,265px) minmax(0,1fr); gap:1.15rem; }
+aside, .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:1.1rem; }
+aside { align-self:start; }
+section.card + section.card { margin-top:1rem; }
+.hero { padding:clamp(1.3rem,4vw,2.4rem); background:linear-gradient(125deg,#14283e,#185050); color:white; border:none; }
+.hero p { max-width:58ch; color:#e0eeed; }
+.hero button { background:#d8f4ed; color:#144e46; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,218px),1fr)); gap:.85rem; }
+.grid > .card { margin:0; }
+button, input, textarea { font:inherit; }
+button { cursor:pointer; border:1px solid #aac0d1; background:white; color:var(--ink); border-radius:8px; min-height:40px; padding:.42rem .7rem; }
+button:hover { border-color:var(--teal); background:#eef9f6; }
+button.primary { color:white; background:var(--teal); border-color:var(--teal); }
+button:disabled { opacity:.55; cursor:default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline:3px solid #9a5100; outline-offset:2px; }
+nav { display:grid; gap:.35rem; margin-top:.7rem; }
+nav button { text-align:left; display:flex; gap:.5rem; align-items:baseline; font-size:.9rem; }
+nav button[aria-current="page"] { background:#e2f3ed; border-color:var(--teal); font-weight:650; }
+nav button span:first-child { font-size:.78rem; color:var(--teal); font-weight:750; min-width:1.25rem; }
+.flow { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; margin:.8rem 0; }
+.flow button[aria-pressed="true"] { background:var(--teal); color:white; border-color:var(--teal); }
+.controls { display:flex; flex-wrap:wrap; gap:.45rem; margin:.65rem 0; }
+.trace { background:#e8f5f2; padding:1rem; border-radius:10px; border-left:4px solid var(--teal); }
+.controls + .trace { margin-top:.65rem; }
+progress { width:100%; accent-color:var(--teal); }
+pre { overflow:auto; background:#172c40; color:#eaf4fa; border-radius:9px; padding:1rem; font-size:.86rem; }
+fieldset { border:1px solid var(--line); border-radius:9px; margin:0 0 .8rem; padding:.65rem .8rem; }
+legend { font-weight:650; padding:0 .25rem; }
+.choice { display:flex; align-items:baseline; gap:.45rem; margin:.35rem 0; }
+.choice input { accent-color:var(--teal); }
+.feedback { margin:.55rem 0 0; min-height:1.5em; }
+.feedback[data-state="correct"] { color:#086052; } .feedback[data-state="retry"] { color:#873d00; }
+input[type="number"],textarea { border:1px solid #a7bdce; border-radius:7px; background:#fff; color:var(--ink); padding:.35rem .45rem; width:100%; }
+.form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:.7rem; margin:.8rem 0; }
+.form-grid label { display:grid; gap:.25rem; font-size:.9rem; }
+.metric { background:#e9f5f2; border-radius:10px; padding:.75rem .9rem; }
+.metric strong { display:block; font-size:1.2rem; }
+table { text-align:left; border-collapse:collapse; width:100%; font-size:.9rem; }
+td,th { padding:.35rem .4rem; border-bottom:1px solid var(--line); }
+table caption { text-align:left; font-weight:bold; margin:.55rem 0; }
+.table-wrap { overflow:auto; }
+canvas { display:block; width:100%; height:150px; }
+figure { min-width:0; margin:0; background:#f3f6fa; border-radius:10px; padding:.55rem; }
+figcaption { font-weight:700; font-size:.92rem; }
+[hidden] { display:none !important; }
+@media(max-width:720px) { .shell { grid-template-columns:1fr; padding:.65rem; } nav {grid-template-columns:1fr 1fr;} }
+</style>
+</head>
+<body>
+<header><div class="mark" aria-hidden="true">IA</div><div><strong>Inventory Agent Academy</strong><span>Learn, Experiment &amp; Test Yourself</span></div></header>
+<div class="shell">
+<aside aria-label="Academy navigation">
+  <h2>Learning path</h2>
+  <label for="progress">Module progress</label><progress id="progress" max="10" value="0"></progress>
+  <p id="progress-text" class="muted" aria-live="polite"></p>
+  <nav id="navigation" aria-label="Modules"></nav>
+  <details><summary>Save or restore progress</summary>
+    <p>Export your answers as JSON text. Keep a copy, then paste it here in a new session and select Import.</p>
+    <label for="progress-json">Progress JSON</label>
+    <textarea id="progress-json" rows="5"></textarea>
+    <div class="controls"><button id="export">Export JSON</button><button id="import">Import JSON</button></div>
+    <p id="progress-message" role="status"></p>
+  </details>
+</aside>
+<main id="main">
+  <section id="home" class="card hero">
+    <h1 tabindex="-1">Understand the agent you built</h1>
+    <p>Follow a request from the first message to the final database check. Then use the EOQ lab to see how order-size rules change an inventory decision.</p>
+    <div class="controls"><button data-open="m1">Start Module 1</button><button data-open="m3">Open the EOQ lab</button></div>
+  </section>
+  <section id="start-guide" class="card">
+    <h2>How to use this notebook</h2>
+    <div class="grid">
+      <div><h3>Explore freely</h3><p>Start with the lesson or jump to EOQ. Other modules show their planned scope.</p></div>
+      <div><h3>Predict, then check</h3><p>Try each question as often as you like. Feedback explains both correct and incorrect choices.</p></div>
+      <div><h3>Keep your place</h3><p>Progress stays in this session. Export JSON before a restart if you want to restore your answers.</p></div>
+    </div>
+    <small>These are local educational simulations. The notebook uses no model, database connection or account credentials.</small>
+  </section>
+  <div id="m1" hidden>
+    <section class="card">
+      <h1 tabindex="-1">Meet the Inventory Agent</h1>
+      <p>A small business needs enough paper, pens and other supplies to meet demand without buying too much. A cheap supplier may arrive late, a one-time sale can distort a forecast, and the buyers share a limited budget.</p>
+      <p>An <strong>AI agent</strong> uses a language model to decide which step to take next and can call tools to do work. This assignment uses an agent because the useful next step depends on the evidence and the request. A short report and a replenishment request need different actions.</p>
+      <div class="grid" id="roles">
+        <div class="card"><h3>Language model (LLM)</h3><p>A large language model reads the request, interprets the supplier message, chooses tools, and explains its recommendation.</p></div>
+        <div class="card"><h3>Python tools</h3><p>Named functions with checked inputs. The same data and settings produce the same calculation.</p></div>
+        <div class="card"><h3>LangGraph</h3><p>Moves between the agent and its tools, adds results to the conversation, and stops when the agent finishes.</p></div>
+        <div class="card"><h3>PostgreSQL</h3><p>Stores inventory and conversations. It recalculates draft prices and checks quantity limits and the shared budget.</p></div>
+      </div>
+      <p>Supabase hosts the PostgreSQL database for this assignment and lets the Python tools call named database functions. A draft is a proposed order that reserves budget and quantity. The model can suggest a supplier or request a draft. Its recommendation cannot guarantee the price, stock, available budget, or delivery outcome. A valid-looking number also cannot establish that a user authorized an order.</p>
+    </section>
+    <section class="card">
+      <h2>Follow one simulated request</h2>
+      <p>Select a step in the diagram or use Play. This scripted example illustrates the path used for a price quote and a permitted draft.</p>
+      <div class="flow" id="flow" aria-label="Interactive architecture steps"></div>
+      <div class="controls">
+        <button id="previous-step">Previous</button><button id="next-step">Next</button>
+        <button id="play">Play</button><button id="pause">Pause</button><button id="reset-step">Reset</button>
+      </div>
+      <div class="trace" aria-live="polite"><h3 id="trace-title"></h3><p id="trace-text"></p></div>
+    </section>
+    <section class="card">
+      <h2>Read the original code in three steps</h2>
+      <details open><summary>1. Route the tool result back to the model</summary>
+        <pre><code>graph.add_edge("tools", "agent")</code></pre>
+        <p><strong>Input:</strong> the result added by ToolNode. <strong>Next:</strong> the agent reads the updated conversation and can answer or choose another tool. Source: <code>inventory_agent.py</code>, <code>build_graph</code>.</p>
+      </details>
+      <details><summary>2. Block a draft on an analysis-only turn</summary>
+        <pre><code>if config.get("allow_replenishment") is not True:</code></pre>
+        <p><strong>Input:</strong> the operator-selected turn mode. <strong>Result:</strong> the graph guard rejects order creation or sending before calling the write tool. Supplier text cannot set this flag. Source: <code>inventory_agent.py</code>, <code>guard</code>.</p>
+      </details>
+      <details><summary>3. Make simultaneous drafts take turns</summary>
+        <pre><code>select * into state from inventory.demo_state where singleton for update;</code></pre>
+        <p><strong>Input:</strong> the one shared demo-state row. <strong>Action:</strong> PostgreSQL locks it, then checks trusted prices, caps, and budget in the transaction. A competing transaction waits. Source: <code>migrations/01_inventory_stage_one.sql</code>, <code>inventory_create_draft</code>.</p>
+      </details>
+    </section>
+    <section class="card"><h2>Who does this?</h2><p>Classify each task. Feedback appears as soon as you choose.</p><div id="classification"></div></section>
+    <section class="card"><h2>Module 1 knowledge check</h2><div id="quiz-m1"></div></section>
+  </div>
+  <div id="m3" hidden>
+    <section class="card">
+      <h1 tabindex="-1">EOQ interactive lab</h1>
+      <p>Economic order quantity (EOQ) estimates how many units to buy per order. Small orders increase the number of ordering fees. Large orders increase the average inventory you pay to hold.</p>
+      <p><strong>Raw EOQ = √(2 × annual demand × ordering cost ÷ annual holding cost per unit).</strong> A minimum order quantity (MOQ) sets the smallest order. A pack sets the quantity increment. An all-unit discount changes the price of every unit once the threshold is reached.</p>
+      <p class="muted">This single-supplier exercise uses the holding cost you enter for the base price and scales it with the discounted unit price. It uses JavaScript numeric estimates, a single optional tier, and excludes shipping, supplier merchandise minima and run caps. The assignment uses Decimal and checks those extra basket constraints. The theoretical EOQ uses the base holding cost.</p>
+    </section>
+    <section class="card">
+      <h2>Change the order rules</h2>
+      <form id="eoq-inputs">
+        <div id="lab-fields" class="form-grid"></div>
+        <label class="choice"><input id="discount" type="checkbox" checked> Apply the all-unit discount</label>
+      </form>
+      <p id="lab-error" role="status"></p>
+      <div class="grid" id="eoq-metrics" aria-live="polite"></div>
+      <p class="muted">The three charts use different vertical scales. Total includes buying the year’s demand, ordering fees, and holding cost. The curves show reference quantities, the gold dot marks the recommended candidate, and the table lists feasible candidates.</p>
+      <div class="grid" id="charts">
+        <figure><figcaption>Ordering cost (USD/year)</figcaption><canvas data-key="ordering" aria-hidden="true"></canvas></figure>
+        <figure><figcaption>Holding cost (USD/year)</figcaption><canvas data-key="holding" aria-hidden="true"></canvas></figure>
+        <figure><figcaption>Total cost (USD/year)</figcaption><canvas data-key="total" aria-hidden="true"></canvas></figure>
+      </div>
+      <div class="table-wrap"><table><caption>Feasible candidates, lowest total first</caption>
+        <thead><tr><th>Units</th><th>Unit price</th><th>Ordering/year</th><th>Holding/year</th><th>Total/year</th></tr></thead>
+        <tbody id="candidates"></tbody>
+      </table></div>
+    </section>
+    <section class="card"><h2>Predict before you calculate</h2><div id="quiz-lab"></div></section>
+  </div>
+  <section id="preview" class="card" hidden><h1 id="preview-title" tabindex="-1"></h1><p id="preview-copy"></p></section>
+</main>
+</div>
+<script>/*__CORE__*/</script>
+<script>/*__UI__*/</script>
+</body>
+</html>
