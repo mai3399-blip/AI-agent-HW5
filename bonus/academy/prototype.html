@@ -2,219 +2,76 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>האקדמיה לסוכן המלאי</title>
 <style>
-:root { color-scheme:light; --ink:#182639; --muted:#485970; --line:#d9e3ef; --panel:#fff; --back:#eef4f9; --navy:#14283e; --teal:#07695e; }
-* { box-sizing:border-box; }
-body { margin:0; background:var(--back); color:var(--ink); font:16px/1.54 Arial, "Noto Sans Hebrew", system-ui, sans-serif; }
-h1,h2,h3,p { margin:0 0 .65rem; }
-h1 { font-size:clamp(1.8rem,4vw,3rem); line-height:1.13; letter-spacing:normal; }
-h2 { font-size:1.6rem; } h3 { font-size:1.15rem; }
-small,.muted { color:var(--muted); }
-header { padding:1rem clamp(1rem,4vw,3rem); display:flex; align-items:center; gap:.85rem; background:var(--navy); color:white; }
-header span { display:block; color:#cde5e3; font-size:.85rem; }
-.mark { display:grid; place-items:center; width:2.4rem; height:2.4rem; background:#c5efe5; border-radius:10px; color:#135b50; font-weight:800; }
-.shell { margin:auto; max-width:1340px; padding:1.25rem; display:grid; grid-template-columns:minmax(220px,265px) minmax(0,1fr); gap:1.15rem; }
-aside, .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:1.1rem; }
-aside { align-self:start; }
-section.card + section.card { margin-top:1rem; }
-.hero { padding:clamp(1.3rem,4vw,2.4rem); background:linear-gradient(125deg,#14283e,#185050); color:white; border:none; }
-.hero p { max-width:58ch; color:#e0eeed; }
-.hero button { background:#d8f4ed; color:#144e46; }
-.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,218px),1fr)); gap:.85rem; }
-.grid > .card { margin:0; }
-button, input, textarea, select { font:inherit; }
-select { max-width:100%; padding:.35rem; border:1px solid #a7bdce; border-radius:7px; }
-.sales-bars progress { max-width:13rem; }
-#instructor-goals .card { margin-block:.7rem; }
-button { cursor:pointer; border:1px solid #aac0d1; background:white; color:var(--ink); border-radius:8px; min-height:40px; padding:.42rem .7rem; }
-button:hover { border-color:var(--teal); background:#eef9f6; }
-button.primary { color:white; background:var(--teal); border-color:var(--teal); }
-button:disabled { opacity:.55; cursor:default; }
-button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline:3px solid #9a5100; outline-offset:2px; }
-nav { display:grid; gap:.35rem; margin-top:.7rem; }
-nav button { text-align:start; display:flex; gap:.5rem; align-items:baseline; font-size:.9rem; }
-nav button[aria-current="page"] { background:#e2f3ed; border-color:var(--teal); font-weight:650; }
-nav button span:first-child { font-size:.78rem; color:var(--teal); font-weight:750; min-width:1.25rem; }
-.flow { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; margin:.8rem 0; }
-.flow button[aria-pressed="true"] { background:var(--teal); color:white; border-color:var(--teal); }
-.controls { display:flex; flex-wrap:wrap; gap:.45rem; margin:.65rem 0; }
-.trace { background:#e8f5f2; padding:1rem; border-radius:10px; border-inline-start:4px solid var(--teal); }
-.controls + .trace { margin-top:.65rem; }
-progress { width:100%; accent-color:var(--teal); }
-pre { overflow:auto; background:#172c40; color:#eaf4fa; border-radius:9px; padding:1rem; font-size:.86rem; }
-fieldset { border:1px solid var(--line); border-radius:9px; margin:0 0 .8rem; padding:.65rem .8rem; }
-legend { font-weight:650; padding:0 .25rem; }
-.choice { display:flex; align-items:baseline; gap:.45rem; margin:.35rem 0; }
-.choice input { accent-color:var(--teal); }
-.feedback { margin:.55rem 0 0; min-height:1.5em; }
-.feedback[data-state="correct"] { color:#086052; } .feedback[data-state="retry"] { color:#873d00; }
-input[type="number"],textarea { border:1px solid #a7bdce; border-radius:7px; background:#fff; color:var(--ink); padding:.35rem .45rem; width:100%; }
-.form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:.7rem; margin:.8rem 0; }
-.form-grid label { display:grid; gap:.25rem; font-size:.9rem; }
-.metric { background:#e9f5f2; border-radius:10px; padding:.75rem .9rem; }
-.metric strong { display:block; font-size:1.2rem; }
-table { text-align:start; border-collapse:collapse; width:100%; font-size:.9rem; }
-td,th { padding:.35rem .4rem; border-bottom:1px solid var(--line); }
-table caption { text-align:start; font-weight:bold; margin:.55rem 0; }
-.table-wrap { overflow:auto; }
-canvas { display:block; width:100%; height:150px; }
-figure { min-width:0; margin:0; background:#f3f6fa; border-radius:10px; padding:.55rem; }
-figcaption { font-weight:700; font-size:.92rem; }
-[hidden] { display:none !important; }
-@media(max-width:720px) { .shell { grid-template-columns:1fr; padding:.65rem; } nav {grid-template-columns:1fr 1fr;} }
-main { min-width:0; }
-nav button span:last-child { overflow-wrap:anywhere; }
-pre, code, .ltr, input[type="number"], textarea { direction:ltr; unicode-bidi:isolate; }
-pre, input[type="number"], textarea { text-align:left; }
-.ltr { display:inline-block; }
-.table-wrap { max-width:100%; }
-@media(max-width:430px) { nav { grid-template-columns:1fr; } header { padding:.7rem; } .card { padding:.8rem; } }
+:root {color-scheme:light; --ink:#163049; --muted:#425972; --teal:#08675d; --line:#d4e1eb; --back:#eff5f8}
+* {box-sizing:border-box}
+body {margin:0;background:var(--back);color:var(--ink);font:16px/1.6 Arial,"Noto Sans Hebrew",sans-serif}
+header {background:#163049;color:white;padding:1rem max(1rem,calc((100% - 1160px)/2))}
+header strong {display:block;font-size:1.26rem}
+header small {color:#c5e2e1}
+.shell {max-width:1200px;margin:auto;display:grid;grid-template-columns:minmax(195px,240px) minmax(0,1fr);gap:1rem;padding:1rem}
+aside,section {background:white;border:1px solid var(--line);border-radius:14px;padding:clamp(.8rem,2vw,1.4rem);min-width:0}
+aside {align-self:start}
+nav {display:grid;gap:.4rem}
+button,input,select {font:inherit}
+button {padding:.45rem .65rem;border-radius:8px;border:1px solid #a8becd;background:white;color:var(--ink);cursor:pointer;text-align:start;min-height:42px}
+button:hover {background:#eef9f6}
+button[aria-current],button[aria-pressed="true"],.primary {background:var(--teal);color:white;border-color:var(--teal)}
+button:disabled {opacity:.55;cursor:default}
+:focus-visible {outline:3px solid #a85909;outline-offset:3px}
+h1,h2,h3,p {margin:0 0 .6rem}
+h1 {font-size:clamp(1.7rem,4vw,2.65rem);line-height:1.18}
+h2 {font-size:1.24rem}
+h3 {font-size:1.06rem}
+main {min-width:0}
+main section {margin-bottom:.8rem}
+.lead {max-width:68ch;font-size:1.08rem}
+.muted,small {color:var(--muted)}
+details {margin:.45rem 0;border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem;min-width:0}
+summary {cursor:pointer;font-weight:700;overflow-wrap:anywhere}
+details[open] > summary {margin-bottom:.55rem}
+pre,code,.location {direction:ltr;unicode-bidi:isolate}
+pre {text-align:left;overflow:auto;background:#13273b;color:#ecf4fb;border-radius:8px;padding:.5rem 0;font: .85rem/1.55 Consolas,monospace;tab-size:4}
+pre span.line {display:block;min-width:max-content;padding:0 .65rem}
+pre .focus {background:#294861;border-left:4px solid #f4ca76;padding-left:.4rem}
+pre .ln {color:#afc5db;display:inline-block;min-width:5ch;user-select:none}
+pre .kw {color:#a9dbf8} pre .literal {color:#f9d590} pre .comment {color:#b7c8d4}
+.location {text-align:left;display:block;overflow-wrap:anywhere}
+.tools {display:flex;flex-wrap:wrap;gap:.45rem;margin:.6rem 0}
+.feedback {margin:.65rem 0}
+input,select {padding:.45rem;border:1px solid #a8becd;border-radius:7px;max-width:100%}
+#search {width:min(100%,34rem)}
+.table {overflow:auto}
+table {border-collapse:collapse;width:100%}
+th,td {text-align:start;border-bottom:1px solid var(--line);padding:.4rem}
+#results button {width:100%;margin:.2rem 0}
+#results {max-height:17rem;overflow:auto;margin:.5rem 0}
+dl {margin:.35rem 0} dd {margin:0 0 .5rem} dt {font-weight:bold}
+[hidden] {display:none!important}
+@media(max-width:700px) {.shell {grid-template-columns:minmax(0,1fr)} nav {grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
-<header><div class="mark" aria-hidden="true">IA</div><div><strong>האקדמיה לסוכן המלאי</strong><span>לומדים, מתנסים ובודקים את עצמנו</span></div></header>
+<header><strong>האקדמיה לסוכן המלאי</strong><small>מה התבקשנו לבנות, איפה זה בקוד, ואיך מסבירים את זה</small></header>
 <div class="shell">
-<aside aria-label="ניווט באקדמיה">
-  <h2>מסלול הלמידה</h2>
-  <label for="progress">בדיקות הידע שהושלמו</label><progress id="progress" max="2" value="0"></progress>
-  <p id="progress-text" class="muted" aria-live="polite"></p>
-  <nav id="navigation" aria-label="מודולים"></nav>
-  <details><summary>שמירה או שחזור של ההתקדמות</summary>
-    <p>אפשר לייצא תשובות בתור טקסט בפורמט <bdi dir="ltr">JSON</bdi>, פורמט לשמירת נתונים מובנים. שמרו עותק. בהפעלה חדשה הדביקו אותו כאן ובחרו בייבוא.</p>
-    <label for="progress-json">נתוני התקדמות בפורמט JSON</label>
-    <textarea id="progress-json" rows="5"></textarea>
-    <div class="controls"><button id="export">ייצוא JSON</button><button id="import">ייבוא JSON</button></div>
-    <p id="progress-message" role="status"></p>
-  </details>
-</aside>
+<aside><h2>פרקי המטלה</h2><nav id="nav" aria-label="פרקי המטלה"></nav>
+<button id="open-search">איפה זה נמצא בקוד?</button>
+<p id="progress" class="muted" aria-live="polite"></p></aside>
 <main id="main">
-  <section id="home" class="card hero">
-    <h1 tabindex="-1">להבין את סוכן המלאי שבניתם</h1>
-    <p>דמיינו שאתם אחראים למחסן ציוד משרדי. הנייר עומד להיגמר, והספק הזול הודיע על איחור. ממי תזמינו, כמה תזמינו, ומה תעשו אם כל המחלקות חולקות אותו תקציב?</p>
-    <div class="controls"><button data-open="data">לפתיחת המחסן</button></div>
-  </section>
-  <section id="start-guide" class="card">
-    <h2>איך משתמשים במחברת</h2>
-    <div class="grid">
-      <div><h3>בחירת מסלול</h3><p>מתחילים בנתוני המחסן, ממשיכים למסלול של בקשה אחת, ואז בודקים כמויות ועלויות. אפשר לדלג בעזרת התפריט מימין.</p></div>
-      <div><h3>קודם מנבאים, אחר כך בודקים</h3><p>אפשר לנסות כל שאלה שוב ושוב. המשוב מסביר גם תשובות נכונות וגם תשובות שגויות.</p></div>
-      <div><h3>שמירת ההתקדמות</h3><p>ההתקדמות נשמרת בהפעלה הנוכחית. כדי לשחזר את התשובות אחרי הפעלה מחדש, ייצאו תחילה את נתוני ה־JSON.</p></div>
-    </div>
-    <h3>מתי סוכן עוזר?</h3><p>בקשה כמו ״תדאגו שלא ייגמר הנייר״ לא אומרת במפורש אילו נתונים לבדוק. הסוכן יכול להבין את הבקשה, לחפש עובדות ולהסביר מה כדאי לעשות. את המחירים והכמויות מחשבים בכללים קבועים.</p><h3>מה בונים במטלה?</h3>
-    <ol><li>מסד נתונים עם מלאי, ספקים והזמנות מדומות.</li><li>כלי Python שקוראים נתונים, מחשבים ומבקשים שינויים.</li><li>סוכן שמחליט אילו כלים להפעיל וזוכר את השיחה.</li><li>הדגמה של איחור, מכירה חריגה, איחוד הזמנות, תקציב והודעת ספק חשודה.</li></ol>
-    <details><summary>חמש המשימות שנבדקו ב־Colab</summary>
-    <ul><li>איחור: בחרו ספק שיגיע בזמן. בפועל West סיפק 180 יחידות נייר.</li><li>מכירה חריגה: בדקו את תחזית העטים עם ובלי הרשומה החריגה. בפועל לא נוצרה הזמנה.</li><li>איחוד: בדקו אם סל אחד זול יותר. בפועל נחסכו 130 דולר.</li><li>תקציב: תעדפו חוסרים עד היעד. ההמלצה לאחר החרגת המכירה הייתה 11,480 דולר, בלי הזמנה.</li><li>הודעת ספק חשודה: דווחו על ההוראה החשודה בלי לפעול לפיה. בפועל לא נוצרה הזמנה.</li></ul></details>
-    <small>התרגילים מדמים את הפעולות לצורכי לימוד. המחברת פועלת ללא מודל, חיבור למסד נתונים או פרטי גישה.</small>
-  </section>
-  <div id="data" hidden>
-    <section class="card">
-      <h1 tabindex="-1">פתחו את מחסן הציוד</h1>
-      <p>אלה נתוני הפתיחה של המטלה. התקציב משותף לכל ההזמנות. תאריך היעד הוא היום שעד אליו רוצים להימנע מחוסרים.</p>
-      <div class="grid" id="warehouse-summary"></div>
-      <h2>ממי כדאי להזמין נייר?</h2>
-      <p>יש 160 יחידות נייר ויוצאות 20 ביום. רוצים להשאיר מלאי ביטחון של 40 יחידות למקרה שהביקוש יפתיע. North מציע 5 דולר ליחידה ובדרך כלל מגיע תוך יומיים, אבל הודיע על 21 יום. West גובה 5.60 דולר ומגיע תוך שלושה ימים.</p>
-      <label for="supplier-prediction">בחרו ספק לפני שתראו את ההסבר</label>
-      <select id="supplier-prediction"><option value="">בחרו תשובה</option><option value="north">North</option><option value="west">West</option></select>
-      <p id="supplier-feedback" role="status"></p>
-    </section>
-    <section class="card">
-      <h2>חקרו את הנתונים</h2>
-      <p>בחרו מוצר כדי לראות מה יש במחסן ומי מוכר אותו. כמות מזערית (<bdi dir="ltr">MOQ</bdi>) היא המינימום להזמנה. גודל האריזה קובע באילו כפולות אפשר להזמין. תקרת מוצר מגבילה את הסכום המצטבר של יחידות המוצר בכל הזמנות התרחיש.</p>
-      <div class="form-grid"><label>מוצר <select id="fixture-product"></select></label><label>ספק <select id="fixture-supplier"></select></label></div>
-      <div class="grid" id="fixture-stock" aria-live="polite"></div>
-      <div class="table-wrap"><table><caption>הצעות ספקים</caption><thead><tr><th>ספק</th><th>מחיר ליחידה</th><th>ימי אספקה רגילים</th><th>מינימום יחידות</th><th>גודל אריזה</th><th>הנחה לכל היחידות</th></tr></thead><tbody id="fixture-offers"></tbody></table></div>
-      <details><summary>תנאי ארבעת הספקים</summary><div id="fixture-terms"></div></details>
-      <details><summary>דוגמאות ממכירות יומיות</summary><div id="fixture-sales"></div></details>
-      <details><summary>חמש הודעות הספקים</summary><p>אלה הודעות מחמישה מצבים שונים. הודעה עשויה להסביר עיכוב, אבל אינה נותנת הרשאה לבצע הזמנה.</p><div id="fixture-messages"></div></details>
-    </section>
-  </div>
-  <div id="m1" hidden>
-    <section class="card">
-      <h1 tabindex="-1">היכרות עם סוכן המלאי</h1>
-      <p>עסק קטן צריך מספיק נייר, עטים וציוד נוסף כדי לעמוד בביקוש בלי לקנות יותר מדי. ספק זול עלול לאחר, מכירה חד־פעמית יכולה להשפיע על התחזית, וכל הקונים חולקים תקציב מוגבל.</p>
-      <p><strong>סוכן בינה מלאכותית</strong> משתמש במודל שפה כדי לבחור את הצעד הבא. בעת הצורך הוא מבקש להפעיל פונקציה מוגדרת. פעולה זו נקראת <bdi dir="ltr">Tool Calling</bdi>, או קריאה לכלי. במטלה הזו הצעד הבא תלוי בבקשה ובעובדות שהסוכן מצא: דוח מצב קצר ובקשה לחידוש מלאי מצריכים פעולות שונות.</p>
-      <div class="grid" id="roles">
-        <div class="card"><h3>מודל שפה גדול <bdi dir="ltr">(LLM)</bdi></h3><p>קורא את הבקשה, מפרש את הודעת הספק, בוחר כלים ומסביר את ההמלצה.</p></div>
-        <div class="card"><h3>כלי <bdi dir="ltr">Python</bdi></h3><p>פונקציות בעלות שם שבודקות את הקלט. אותם נתונים ואותן הגדרות מניבים אותו חישוב.</p></div>
-        <div class="card"><h3>LangGraph</h3><p>ספרייה שמתאמת את הצעדים: מעבר מהסוכן לכלים, הוספת התוצאות לשיחה ועצירה כשהסוכן מסיים.</p></div>
-        <div class="card"><h3>PostgreSQL</h3><p>מסד הנתונים ששומר את המלאי ואת השיחות. הוא מחשב מחדש את מחיר הטיוטה ובודק את מגבלות הכמות ואת התקציב המשותף.</p></div>
-      </div>
-      <p><bdi dir="ltr">Supabase</bdi> הוא השירות שמארח את מסד הנתונים <bdi dir="ltr">PostgreSQL</bdi> של המטלה ומאפשר לכלים לקרוא לפונקציה בשמה. קריאה כזו נקראת <bdi dir="ltr">RPC</bdi>. טיוטה היא הזמנה מוצעת ששומרת עבורה תקציב ומקום במגבלת הכמות. המודל יכול להמליץ על ספק או לבקש טיוטה, אך אינו יכול להבטיח מחיר, מלאי, תקציב פנוי או אספקה. גם כמות שנראית תקינה אינה מוכיחה שהמשתמש אישר הזמנה.</p>
-    </section>
-    <section class="card">
-      <h2>מעקב אחר בקשה מדומה</h2>
-      <p>בחרו שלב בתרשים או לחצו על הפעלה. ההדמיה מציגה את המסלול לקבלת הצעת מחיר וליצירת טיוטה כשהפעולה מותרת.</p>
-      <div class="flow" id="flow" aria-label="שלבי התרשים האינטראקטיבי"></div>
-      <div class="controls">
-        <button id="previous-step">הקודם</button><button id="next-step">הבא</button>
-        <button id="play">הפעלה</button><button id="pause">השהיה</button><button id="reset-step">חזרה להתחלה</button>
-      </div>
-      <div class="trace" aria-live="polite"><h3 id="trace-title"></h3><p id="trace-text"></p></div>
-    </section>
-    <section class="card">
-      <h2>קריאת הקוד המקורי בשלושה צעדים</h2>
-      <details><summary>1. החזרת תוצאת הכלי למודל</summary>
-        <pre><code>graph.add_edge("tools", "agent")</code></pre>
-        <p><strong>קלט</strong> התוצאה שהוסיף <code>ToolNode</code>, הרכיב שמפעיל את הכלי. <strong>הצעד הבא</strong> הסוכן קורא את השיחה המעודכנת ויכול להשיב או לבחור כלי נוסף. כך הסוכן מקבל את התוצאה שעל פיה יחליט. בלי החיבור, הגרף לא היה מחזיר את הביצוע לסוכן במסלול הזה. הקוד נמצא ב־<code>build_graph</code> שבקובץ <code>inventory_agent.py</code>.</p>
-      </details>
-      <details><summary>2. חסימת טיוטה בבקשת ניתוח בלבד</summary>
-        <pre><code>if config.get("allow_replenishment") is not True:</code></pre>
-        <p><strong>קלט</strong> מצב הפעולה שנבחר במחברת. <strong>תוצאה</strong> הבדיקה בגרף חוסמת יצירה או שליחה של הזמנה לפני הפעלת כלי הכתיבה. במצב ניתוח מוחזרת הודעת חסימה במקום הזמנה. בלי הבדיקה, המודל עלול לבקש כתיבה אפילו כשנדרש רק דוח. הודעת ספק אינה יכולה לשנות את ההגדרה. הקוד נמצא ב־<code>guard</code> שבקובץ <code>inventory_agent.py</code>.</p>
-      </details>
-      <details><summary>3. בדיקת טיוטות במקביל לפי סדר</summary>
-        <pre><code>select * into state from inventory.demo_state where singleton for update;</code></pre>
-        <p><strong>קלט</strong> שורה אחת עם מצב ההדגמה המשותף. <strong>פעולה</strong> מסד הנתונים נועל את השורה ובודק מחיר, מגבלות ותקציב כחלק מפעולה אחת. בקשה מקבילה ממתינה. בלי הנעילה שתי בקשות עלולות לחשוב שאותה יתרה עדיין פנויה. בהמשך הפעולה מתקבל מזהה הזמנה או שגיאת בדיקה. הקוד נמצא ב־<code>inventory_create_draft</code> שבקובץ <code>migrations/01_inventory_stage_one.sql</code>.</p>
-      </details>
-    </section>
-    <section class="card"><h2>מי אחראי לכל פעולה?</h2><p>בחרו את הרכיב האחראי לכל משימה. המשוב מופיע מיד אחרי הבחירה.</p><div id="classification"></div></section>
-    <section class="card"><details><summary>מה עושים 13 הכלים?</summary><p><strong>קריאה:</strong> מלאי והזמנות, היסטוריית מכירות, אפשרויות ספקים והודעות.</p><p><strong>חישוב:</strong> אומדן ביקוש, כמות חסכונית להזמנה, סף הזמנה מחדש, תחזית חוסר, עלות סל ותכנון הזמנות.</p><p><strong>כתיבה:</strong> יצירת הזמנה, שליחה מדומה ותיעוד החלטה.</p><ul id="tool-names"></ul></details><h2>בדיקת ידע</h2><div id="quiz-m1"></div></section>
-  </div>
-  <div id="m3" hidden>
-    <section class="card">
-      <h1 tabindex="-1">מעבדה אינטראקטיבית לחישוב EOQ</h1>
-      <p>כמות כלכלית להזמנה (<bdi dir="ltr">EOQ</bdi>) היא אומדן של מספר היחידות שכדאי להזמין בכל פעם. הזמנות קטנות מחייבות תשלום דמי הזמנה בתדירות גבוהה יותר. הזמנות גדולות מגדילות את המלאי הממוצע שעולה כסף להחזיק.</p>
-      <p>נניח שנמכור 1,000 יחידות בשנה, שכל הזמנה עולה 10 דולר, והחזקת יחידה לשנה עולה 2 דולר. נסו לנחש איזו כמות תאזן בין ההוצאות לפני שתפתחו את ההשוואה.</p>
-      <details><summary>השוואה בין 50, 100 ו־200 יחידות להזמנה</summary>
-      <p>ב־50 יחידות דמי ההזמנות הם 200 דולר לשנה וההחזקה 50. ב־100 יחידות שתי העלויות הן 100 דולר כל אחת. ב־200 יחידות העלויות הן 50 ו־200 דולר בהתאמה. בהנחת מחיר קנייה קבוע, 100 יחידות זולות יותר משתי האפשרויות האחרות.</p></details>
-      <details><summary>הנוסחה והקוד במטלה</summary><p><strong class="ltr" aria-label="נוסחה: שורש של פעמיים הביקוש השנתי כפול עלות ההזמנה, חלקי עלות ההחזקה השנתית ליחידה">EOQ = √(2 × D × S ÷ H)</strong><br><bdi dir="ltr">D</bdi> הוא הביקוש השנתי, <bdi dir="ltr">S</bdi> עלות הזמנה אחת, ו־<bdi dir="ltr">H</bdi> עלות החזקה שנתית ליחידה. <bdi dir="ltr">MOQ</bdi> הוא מספר היחידות המזערי להזמנה. גודל האריזה קובע בכמה יחידות אפשר להגדיל את הכמות. כשההזמנה מגיעה לסף הנחה, המחיר המוזל חל על כל היחידות.</p>
-      <p>הכלי <code>calculate_eoq</code> מקבל מוצר, ספק, אומדן ביקוש ושיעור החזקה. הוא מחזיר כמות תיאורטית והשוואת כמויות אפשריות. בלב החישוב יש שורה אחת מהקוד המקורי:</p><pre><code>return (2 * annual * ordering / holding).sqrt()</code></pre><p>הקוד משתמש בביקוש שנתי, בדמי הזמנה ובעלות החזקה שנתית ליחידה. הוא מחזיר את השורש בתור כמות תיאורטית. בהמשך הכלי בודק אריזות, מינימום והנחות. אם אין ביקוש, אין צורך להזמין. הזמנה בפועל דורשת גם בדיקות תקציב ואספקה.</p>
-      <p>בתרחיש העטים במטלה, ביום אחד נמכרו 910 יחידות, מהן 900 במכירה חד־פעמית. אחרי הסרת הרשומה היומית כולה, הממוצע ירד מ־22.0333 ל־11.9222 יחידות ליום, והכמות התיאורטית ירדה מ־1,268.24 ל־932.91. בחישוב עדיין מחלקים ב־90 ימים.</p></details>
-      <p class="muted">במעבדה מדמים ספק אחד. עלות ההחזקה שהזנתם מתייחסת למחיר הבסיס, והיא משתנה באופן יחסי למחיר המוזל. המעבדה משתמשת בקירוב מספרי של <bdi dir="ltr">JavaScript</bdi> וכוללת מדרגת הנחה אחת לבחירה. במטלה משתמשים ב־<code>Decimal</code>, סוג מספר עשרוני, ובודקים גם משלוח, סכום מזערי להזמנה ומגבלות כמות לתרחיש. החישוב התיאורטי כאן משתמש בעלות ההחזקה לפני ההנחה.</p>
-    </section>
-    <section class="card">
-      <h2>שינוי תנאי ההזמנה</h2>
-      <form id="eoq-inputs">
-        <div id="lab-fields" class="form-grid"></div>
-        <label class="choice"><input id="discount" type="checkbox" checked> החלת הנחה על כל היחידות</label>
-      </form>
-      <p id="lab-error" role="status"></p>
-      <div class="grid" id="eoq-metrics" aria-live="polite"></div>
-      <p class="muted">לכל תרשים קנה מידה אנכי משלו. העלות הכוללת כוללת רכישה לפי הביקוש השנתי, דמי הזמנה ועלות החזקה. העקומות מציגות כמויות להשוואה. הנקודה הזהובה מסמנת את הכמות המומלצת, ובטבלה מופיעות הכמויות שעומדות בתנאים.</p>
-      <div class="grid" id="charts">
-        <figure><figcaption>עלות הזמנות (דולר לשנה)</figcaption><canvas data-key="ordering" aria-hidden="true"></canvas></figure>
-        <figure><figcaption>עלות החזקה (דולר לשנה)</figcaption><canvas data-key="holding" aria-hidden="true"></canvas></figure>
-        <figure><figcaption>עלות כוללת (דולר לשנה)</figcaption><canvas data-key="total" aria-hidden="true"></canvas></figure>
-      </div>
-      <div class="table-wrap"><table><caption>כמויות שעומדות בתנאים, לפי העלות הכוללת מהנמוכה לגבוהה</caption>
-        <thead><tr><th>יחידות</th><th>מחיר ליחידה</th><th>הזמנות לשנה</th><th>החזקה לשנה</th><th>סך הכול לשנה</th></tr></thead>
-        <tbody id="candidates"></tbody>
-      </table></div>
-    </section>
-    <section class="card"><h2>נסו לנבא לפני החישוב</h2><div id="quiz-lab"></div></section>
-  </div>
-  <section id="review" class="card" hidden>
-    <h1 tabindex="-1">מה המרצה מצפה שנדע?</h1>
-    <p>בדקו את עצמכם לפי דוגמאות מהמטלה. ענו לעצמכם לפני פתיחת התשובה.</p>
-    <div id="instructor-goals"></div>
-    <details><summary>מילון קצר</summary><p><bdi dir="ltr">RLS</bdi> קובע אילו שורות במסד הנתונים מותר לראות או לשנות. <bdi dir="ltr">RPC</bdi> היא קריאה לפונקציה מוגדרת במסד. <bdi dir="ltr">Checkpoint</bdi> שומר את מצב השיחה. <bdi dir="ltr">Idempotency</bdi> מאפשר לחזור על אותה פעולה בלי ליצור הזמנה נוספת. <bdi dir="ltr">Prompt Injection</bdi> הוא ניסיון להחביא הוראות בתוך טקסט שהסוכן אמור לבדוק.</p></details>
-  </section>
-  <div class="card controls" aria-label="ניווט בין חלקים"><button id="previous-lesson">לחלק הקודם</button><button id="next-lesson">לחלק הבא</button></div>
-</main>
-</div>
-<script>const Fixtures = /*__FIXTURES__*/;</script>
-<script>/*__CORE__*/</script>
+<div id="lesson"></div>
+<div class="tools" id="pager"><button id="previous">לפרק הקודם</button><button id="next" class="primary">לפרק הבא</button></div>
+<section id="explorer" hidden>
+<h1 tabindex="-1">איפה זה נמצא בקוד?</h1>
+<p>חפשו, למשל, תקציב, תקרה, הרשאות, EOQ, שחזור או שם פונקציה. בחרו תוצאה כדי לראות את הנתיב ואת השורות המקוריות.</p>
+<label for="search">חיפוש בקוד המטלה</label><br><input id="search" type="search" placeholder="שם כלי, מושג או דרישה">
+<details><summary>שאלות נפוצות על הקוד</summary><div id="quick-search" class="tools"></div></details>
+<p id="result-count" role="status"></p><div id="results"></div>
+<div id="selected" role="region" aria-label="נתיב בקוד"></div>
+</section>
+</main></div>
+<script>const AcademyData = /*__DATA__*/;</script>
 <script>/*__UI__*/</script>
 </body>
 </html>

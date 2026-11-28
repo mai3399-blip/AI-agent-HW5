@@ -2,13 +2,10 @@
 
 import csv
 from datetime import date, timedelta
-from pathlib import Path
 import re
 
 
-def fixture_snapshot(sql_path: Path) -> dict:
-    sql = sql_path.read_text(encoding="utf-8-sig")
-
+def fixture_snapshot(sql: str) -> dict:
     def values(table):
         match = re.search(rf"insert into inventory\.{table} values\s*(.*?);", sql, re.S)
         if match is None:
