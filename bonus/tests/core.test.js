@@ -52,8 +52,7 @@ test("progress saves only recognized answers, and permits further attempts",()=>
   assert.throws(()=>A.progress([]),TypeError);
 });
 
-test("the prototype has ten navigation entries and explanatory checks",()=>{
-  assert.equal(A.modules.length,10);
+test("the lesson and lab have explanatory checks",()=>{
   assert.equal(A.questions.m1.length,4);
   assert.equal(A.questions.lab.length,3);
   assert.equal(A.tasks.length,4);

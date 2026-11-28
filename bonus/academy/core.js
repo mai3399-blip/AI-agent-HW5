@@ -1,10 +1,5 @@
 "use strict";
 const Academy = (() => {
-  const modules = [
-    "היכרות עם סוכן המלאי", "מסד נתונים ו־Supabase", "ביקוש, EOQ וחישובי מלאי",
-    "היכרות עם 13 הכלים", "מבנה הסוכן ב־LangGraph", "תכנון הזמנות",
-    "תקציב והגנה על הנתונים", "זיכרון, התמדה ו־Idempotency", "מעבדת Prompt Injection", "אתגר מסכם"
-  ];
   const defaults = {demand:1000, fee:10, holding:2, moq:60, pack:12, price:5,
                     discount:true, threshold:120, discountPrice:4.85};
 
@@ -76,7 +71,7 @@ const Academy = (() => {
        options:["50 יחידות","100 יחידות","200 יחידות"], answer:1,
        feedback:"⁦√(2 × 1,000 × 10 ÷ 2) = 100⁩ יחידות. רק לאחר מכן בודקים את מגבלות הכמות ואת מחירי הרכישה."},
       {prompt:"קריאת קוד: כמות ההזמנה המזערית (⁦MOQ⁩) היא 60 יחידות, ובכל אריזה יש 12. איזו כמות עומדת בתנאים?",
-       options:["59 יחידות","100 units","108 יחידות"], answer:2,
+       options:["59 יחידות","100 יחידות","108 יחידות"], answer:2,
        feedback:"108 גדולה מ־60 ומתחלקת ב־12. הכמות התיאורטית, 100, אינה מתחלקת לאריזות שלמות."},
       {prompt:"תרחיש: הנחה על כל היחידות מתחילה מ־120 יחידות. על כמה יחידות יחול המחיר המוזל בהזמנה של 120?",
        options:["כל 120 היחידות","רק היחידה האחרונה","אף יחידה, עד שכמות ההזמנה תעלה על 120"], answer:0,
@@ -114,6 +109,6 @@ const Academy = (() => {
             total:items.length};
   }
 
-  return {modules, defaults, questions, tasks, eoq, lab, progress, score};
+  return {defaults, questions, tasks, eoq, lab, progress, score};
 })();
 if (typeof module !== "undefined") module.exports = Academy;

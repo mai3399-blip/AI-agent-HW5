@@ -6,6 +6,7 @@ from html.parser import HTMLParser
 import importlib.util
 import io
 import json
+import re
 from pathlib import Path
 import unittest
 
@@ -51,6 +52,21 @@ class NotebookTests(unittest.TestCase):
         self.assertNotIn("fetch(", frame.frames[0]["srcdoc"])
         self.assertNotIn("<script src=", frame.frames[0]["srcdoc"])
         self.assertNotRegex(frame.frames[0]["srcdoc"], r"(OPENAI_API_KEY|SUPABASE_KEY|supabase\.co)")
+
+    def test_snapshot_matches_fixture_reference(self):
+        page = builder.build_page()
+        fixtures = json.loads(re.search(r"const Fixtures = (.*?);</script>", page)[1])
+        self.assertEqual([len(fixtures[k]) for k in ("products", "suppliers", "offers", "messages")],
+                         [12, 4, 18, 5])
+        self.assertEqual((fixtures["day"], fixtures["deadline"], fixtures["budget"], fixtures["disruption_lead"]),
+                         ("2026-03-01", "2026-03-15", 20000, 21))
+        products = {p["sku"]: p for p in fixtures["products"]}
+        self.assertTrue(all(p["count"] == 180 for p in products.values()))
+        paper, pens = products["paper"], products["PEN-BLU"]
+        self.assertEqual([paper[k] for k in ("stock", "daily", "safety", "cap")], [160, 20, 40, 1200])
+        self.assertEqual((pens["total90"], pens["event"]["quantity"], pens["event"]["date"]),
+                         (1983, 910, "2026-02-14"))
+        self.assertEqual(pens["total90"] - pens["event"]["quantity"], 1073)
 
     def test_hebrew_markdown_fallback_is_rtl_and_code_is_ltr(self):
         for index in (0, 2):

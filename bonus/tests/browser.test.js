@@ -23,18 +23,36 @@ test("academy dashboard, diagram, playback, quizzes, progress and EOQ in a sandb
       return frame;
     };
     let frame=await open();
-    assert.equal(await frame.locator("#navigation button").count(),11);
+    assert.equal(await frame.locator("#navigation button").count(),5);
     assert.equal(await frame.locator("html").getAttribute("lang"),"he");
     assert.equal(await frame.locator("html").getAttribute("dir"),"rtl");
     const sidebar = await frame.locator("aside").boundingBox();
     const main = await frame.locator("main").boundingBox();
     assert.ok(sidebar.x >= main.x + main.width, "The navigation is on the right");
     assert.match(await frame.locator("#home h1").textContent(),/[\u0590-\u05ff]/);
-    for (const n of [2,4,5,6,7,8,9,10]) {
-      await frame.locator("#navigation button[data-open=m"+n+"]").click();
-      assert.ok(await frame.locator("#preview").isVisible());
-    }
-    assert.match(await frame.locator("#preview-copy").textContent(),/20 שאלות.*80%/);
+    await frame.locator("#next-lesson").click();
+    assert.ok(await frame.locator("#data").isVisible());
+    assert.match(await frame.locator("#warehouse-summary").textContent(),/20,000/);
+    assert.match(await frame.locator("#fixture-stock").textContent(),/160.*40.*20.*1,200/);
+    assert.equal(await frame.locator("#fixture-product option").count(),12);
+    assert.equal(await frame.locator("#fixture-offers tr").count(),2);
+    await frame.locator("#supplier-prediction").selectOption("north");
+    assert.match(await frame.locator("#supplier-feedback").textContent(),/לא יגיע בזמן/);
+    await frame.locator("#supplier-prediction").selectOption("west");
+    assert.match(await frame.locator("#supplier-feedback").textContent(),/נכון.*1,008/);
+    await frame.locator("#fixture-supplier").selectOption("desk");
+    assert.match(await frame.locator("#fixture-offers").textContent(),/אינו מוכר/);
+    await frame.locator("#fixture-supplier").selectOption("");
+    await frame.locator("#fixture-product").selectOption("PEN-BLU");
+    assert.match(await frame.locator("#fixture-sales").textContent(),/2026-02-14.*910/);
+    assert.equal(await frame.locator("#fixture-sales progress").count(),7);
+    assert.equal(await frame.locator("#fixture-messages li").count(),5);
+    await frame.locator("#previous-lesson").click();
+    assert.ok(await frame.locator("#home").isVisible());
+    await frame.locator("#navigation button[data-open=review]").click();
+    assert.equal(await frame.locator("#instructor-goals section").count(),9);
+    await frame.locator("#instructor-goals summary").last().click();
+    assert.ok(await frame.locator("#instructor-goals details p").last().isVisible());
     await frame.locator("#navigation button[data-open=m1]").click();
     await frame.locator("#flow").getByRole("button",{name:"PostgreSQL"}).click();
     assert.match(await frame.locator("#trace-title").textContent(),/5\/6/);
@@ -59,21 +77,21 @@ test("academy dashboard, diagram, playback, quizzes, progress and EOQ in a sandb
     await quiz.nth(0).getByRole("radio").nth(1).check();
     assert.match(await quiz.nth(0).locator(".feedback").textContent(),/^כדאי לנסות שוב/);
     for (const [index,answer] of [0,1,2,0].entries()) await quiz.nth(index).getByRole("radio").nth(answer).check();
-    assert.match(await frame.locator("#progress-text").textContent(),/1\/10/);
+    assert.match(await frame.locator("#progress-text").textContent(),/1\/2/);
     await frame.getByText("שמירה או שחזור של ההתקדמות",{exact:true}).click();
     await frame.getByRole("button",{name:"ייצוא JSON"}).click();
     const exported=await frame.locator("#progress-json").inputValue();
     assert.equal(JSON.parse(exported).answers.m1[0],0);
 
     frame=await open();
-    assert.match(await frame.locator("#progress-text").textContent(),/0\/10/);
+    assert.match(await frame.locator("#progress-text").textContent(),/0\/2/);
     await frame.getByText("שמירה או שחזור של ההתקדמות",{exact:true}).click();
     await frame.locator("#progress-json").fill("invalid");
     await frame.getByRole("button",{name:"ייבוא JSON"}).click();
     assert.match(await frame.locator("#progress-message").textContent(),/^הייבוא נכשל/);
     await frame.locator("#progress-json").fill(exported);
     await frame.getByRole("button",{name:"ייבוא JSON"}).click();
-    assert.match(await frame.locator("#progress-text").textContent(),/1\/10/);
+    assert.match(await frame.locator("#progress-text").textContent(),/1\/2/);
 
     await frame.locator("#navigation button[data-open=m3]").click();
     assert.match(await frame.locator("#eoq-metrics").textContent(),/100 יחידות.*120 יחידות/);

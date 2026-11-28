@@ -3,6 +3,7 @@
 import argparse
 from html import escape
 import json
+import runpy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -17,7 +18,10 @@ def build_page():
         if page.count(marker) != 1 or "</script" in script.lower():
             raise ValueError(f"Unsafe or missing inline script for {name}")
         page = page.replace(marker, script)
-    return page
+    extract = runpy.run_path(str(sources / "fixtures.py"))["fixture_snapshot"]
+    snapshot = extract(ROOT.parent / "migrations" / "01_inventory_stage_one.sql")
+    fixtures = json.dumps(snapshot, ensure_ascii=False).replace("<", "\\u003c")
+    return page.replace("/*__FIXTURES__*/", fixtures)
 
 
 def markdown(source):
@@ -33,7 +37,7 @@ def build_notebook():
     page = build_page()
     opening = """<div dir="rtl" lang="he">
 <h1>האקדמיה לסוכן המלאי – לומדים, מתנסים ובודקים את עצמנו</h1>
-<p>הפעילו את התא <strong>פתיחת האקדמיה</strong>. בתפריט שבצד ימין אפשר לעבור בין השיעור הראשון לבין מעבדת <bdi dir="ltr">EOQ</bdi>, הכמות הכלכלית להזמנה. יתר המודולים מוצגים כתצוגה מקדימה. כדי לשמור תשובות לפני הפעלה מחדש, השתמשו ב<strong>ייצוא JSON</strong> בתפריט ההתקדמות. זהו פורמט טקסט לנתונים מובנים.</p>
+<p>הפעילו את התא <strong>פתיחת האקדמיה</strong>. התחילו בסיפור העסק, נסו לבחור ספק בעזרת נתוני המטלה, ורק אז עברו לסוכן ולמעבדת הכמויות. בתפריט מימין אפשר לדלג לכל חלק. כדי לשמור תשובות לפני הפעלה מחדש, השתמשו ב<strong>ייצוא JSON</strong> בתפריט ההתקדמות. זהו פורמט טקסט לנתונים מובנים.</p>
 <p>התרגילים משתמשים בנתונים בדיוניים ובפעולות מדומות. אין צורך בפרטי גישה, בהתקנת חבילות או בחיבור מהתרגילים לשירות חיצוני. אם הממשק לא מופיע, אפשר להמשיך לתרגול הידני בהמשך.</p>
 </div>"""
     iframe = (
@@ -48,7 +52,10 @@ def build_notebook():
     )
     fallback = """<div dir="rtl" lang="he">
 <h2>תרגול ידני אם הממשק אינו זמין</h2>
-<h3>מודול 1 · היכרות עם סוכן המלאי</h3>
+<h3>מה עושים כשעומד להיגמר הנייר?</h3>
+<p>ב־1 במרץ 2026 יש במחסן 160 חבילות נייר, הביקוש הוא 20 ביום, ומלאי הביטחון הוא 40. צריך לפעול עד 15 במרץ במסגרת תקציב משותף של 20,000 דולר. ספק North מציע 5 דולר לחבילה, בדרך כלל בתוך יומיים, אבל הודיע שיידרשו 21 יום. ספק West מציע 5.60 דולר לחבילה ומספק בתוך שלושה ימים. שני הספקים מוכרים באריזות של 20, עם מינימום של 100 יחידות.</p>
+<p>נבאו מי יגיע בזמן ומתי נחצה את מלאי הביטחון. תשובה: West עשוי להגיע לפני חציית הסף. בחישוב פשוט, 120 היחידות שמעל הסף מספיקות לשישה ימים. בהדגמה בפועל נשלחו 180 יחידות ב־1,008 דולר והגיעו ב־4 במרץ.</p>
+<h3>מי עושה מה בדרך להחלטה?</h3>
 <p>עסק קטן צריך לשמור על מלאי מספיק בלי לחרוג מהתקציב. מודל השפה קורא את בקשת המשתמש ואת הודעת הספק ובוחר איזה כלי להפעיל. <bdi dir="ltr">LangGraph</bdi> מעביר את הביצוע לכלי ומחזיר את התוצאה. כלי <bdi dir="ltr">Python</bdi> מחשבים כמויות ועלויות לפי כללים קבועים. <bdi dir="ltr">PostgreSQL</bdi> שומר נתונים, נועל את שורת התקציב המשותף ובודק הזמנות מדומות.</p>
 <ol>
 <li>קראו לפי הסדר: בקשת משתמש, החלטת המודל, הפעלת כלי, קבלת תוצאה, תשובת המודל.</li>
@@ -59,7 +66,7 @@ def build_notebook():
 <pre dir="ltr" style="text-align:left"><code>graph.add_edge("tools", "agent")</code></pre>
 <pre dir="ltr" style="text-align:left"><code>select * into state from inventory.demo_state where singleton for update;</code></pre>
 <h3>מעבדת EOQ</h3>
-<p><bdi dir="ltr">EOQ</bdi> היא הכמות הכלכלית להזמנה. נסו לנבא את הכמות כשיש ביקוש שנתי של 1,000 יחידות, עלות הזמנה של 10 דולר ועלות החזקה שנתית של 2 דולר ליחידה.</p>
+<p><bdi dir="ltr">EOQ</bdi> היא הכמות הכלכלית להזמנה. בהזמנה של 50 יחידות משלמים הרבה פעמים דמי הזמנה. ב־200 יחידות מחזיקים יותר מלאי בממוצע. נסו לנבא את הכמות כשיש ביקוש שנתי של 1,000 יחידות, עלות הזמנה של 10 דולר ועלות החזקה שנתית של 2 דולר ליחידה.</p>
 <p dir="ltr" style="text-align:left"><code>EOQ = √(2 × D × S ÷ H)</code></p>
 <p>הפעילו את התא הבא ושנו את הערכים: <bdi dir="ltr">annual_demand</bdi> הוא הביקוש השנתי, <bdi dir="ltr">ordering_fee</bdi> הוא עלות הזמנה, <bdi dir="ltr">holding_per_unit</bdi> הוא עלות החזקה שנתית ליחידה, <bdi dir="ltr">minimum_quantity</bdi> הוא הכמות המזערית, <bdi dir="ltr">pack_size</bdi> הוא גודל האריזה, ו־<bdi dir="ltr">discount_starts</bdi> הוא סף ההנחה.</p>
 <p>הכמות התיאורטית היא 100 יחידות, ולכן היא אינה מתחלקת לאריזות של 12. השוו את המועמדות הקרובות ואת סף ההנחה לפי טבלת העלויות. הדוגמה מתייחסת לספק אחד ולמדרגת הנחה אחת שחלה על כל היחידות. אין בה עלות משלוח או מגבלת כמות לתרחיש.</p>

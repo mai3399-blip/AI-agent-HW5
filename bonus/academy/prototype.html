@@ -24,7 +24,10 @@ section.card + section.card { margin-top:1rem; }
 .hero button { background:#d8f4ed; color:#144e46; }
 .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,218px),1fr)); gap:.85rem; }
 .grid > .card { margin:0; }
-button, input, textarea { font:inherit; }
+button, input, textarea, select { font:inherit; }
+select { max-width:100%; padding:.35rem; border:1px solid #a7bdce; border-radius:7px; }
+.sales-bars progress { max-width:13rem; }
+#instructor-goals .card { margin-block:.7rem; }
 button { cursor:pointer; border:1px solid #aac0d1; background:white; color:var(--ink); border-radius:8px; min-height:40px; padding:.42rem .7rem; }
 button:hover { border-color:var(--teal); background:#eef9f6; }
 button.primary { color:white; background:var(--teal); border-color:var(--teal); }
@@ -52,9 +55,9 @@ input[type="number"],textarea { border:1px solid #a7bdce; border-radius:7px; bac
 .form-grid label { display:grid; gap:.25rem; font-size:.9rem; }
 .metric { background:#e9f5f2; border-radius:10px; padding:.75rem .9rem; }
 .metric strong { display:block; font-size:1.2rem; }
-table { text-align:left; border-collapse:collapse; width:100%; font-size:.9rem; }
+table { text-align:start; border-collapse:collapse; width:100%; font-size:.9rem; }
 td,th { padding:.35rem .4rem; border-bottom:1px solid var(--line); }
-table caption { text-align:left; font-weight:bold; margin:.55rem 0; }
+table caption { text-align:start; font-weight:bold; margin:.55rem 0; }
 .table-wrap { overflow:auto; }
 canvas { display:block; width:100%; height:150px; }
 figure { min-width:0; margin:0; background:#f3f6fa; border-radius:10px; padding:.55rem; }
@@ -75,7 +78,7 @@ pre, input[type="number"], textarea { text-align:left; }
 <div class="shell">
 <aside aria-label="ניווט באקדמיה">
   <h2>מסלול הלמידה</h2>
-  <label for="progress">התקדמות במודולים</label><progress id="progress" max="10" value="0"></progress>
+  <label for="progress">בדיקות הידע שהושלמו</label><progress id="progress" max="2" value="0"></progress>
   <p id="progress-text" class="muted" aria-live="polite"></p>
   <nav id="navigation" aria-label="מודולים"></nav>
   <details><summary>שמירה או שחזור של ההתקדמות</summary>
@@ -89,18 +92,44 @@ pre, input[type="number"], textarea { text-align:left; }
 <main id="main">
   <section id="home" class="card hero">
     <h1 tabindex="-1">להבין את סוכן המלאי שבניתם</h1>
-    <p>עקבו אחר בקשת מלאי, מההודעה הראשונה ועד לבדיקה במסד הנתונים. לאחר מכן התנסו במעבדת <bdi dir="ltr">EOQ</bdi>, הכמות הכלכלית להזמנה, וראו כיצד מגבלות הכמות משפיעות על ההחלטה.</p>
-    <div class="controls"><button data-open="m1">לתחילת מודול 1</button><button data-open="m3">למעבדת EOQ</button></div>
+    <p>דמיינו שאתם אחראים למחסן ציוד משרדי. הנייר עומד להיגמר, והספק הזול הודיע על איחור. ממי תזמינו, כמה תזמינו, ומה תעשו אם כל המחלקות חולקות אותו תקציב?</p>
+    <div class="controls"><button data-open="data">לפתיחת המחסן</button></div>
   </section>
   <section id="start-guide" class="card">
     <h2>איך משתמשים במחברת</h2>
     <div class="grid">
-      <div><h3>בחירת מסלול</h3><p>אפשר להתחיל בשיעור הראשון או לעבור ישר למעבדת EOQ. בשאר המודולים מוצגת תצוגה מקדימה.</p></div>
+      <div><h3>בחירת מסלול</h3><p>מתחילים בנתוני המחסן, ממשיכים למסלול של בקשה אחת, ואז בודקים כמויות ועלויות. אפשר לדלג בעזרת התפריט מימין.</p></div>
       <div><h3>קודם מנבאים, אחר כך בודקים</h3><p>אפשר לנסות כל שאלה שוב ושוב. המשוב מסביר גם תשובות נכונות וגם תשובות שגויות.</p></div>
       <div><h3>שמירת ההתקדמות</h3><p>ההתקדמות נשמרת בהפעלה הנוכחית. כדי לשחזר את התשובות אחרי הפעלה מחדש, ייצאו תחילה את נתוני ה־JSON.</p></div>
     </div>
+    <h3>מתי סוכן עוזר?</h3><p>בקשה כמו ״תדאגו שלא ייגמר הנייר״ לא אומרת במפורש אילו נתונים לבדוק. הסוכן יכול להבין את הבקשה, לחפש עובדות ולהסביר מה כדאי לעשות. את המחירים והכמויות מחשבים בכללים קבועים.</p><h3>מה בונים במטלה?</h3>
+    <ol><li>מסד נתונים עם מלאי, ספקים והזמנות מדומות.</li><li>כלי Python שקוראים נתונים, מחשבים ומבקשים שינויים.</li><li>סוכן שמחליט אילו כלים להפעיל וזוכר את השיחה.</li><li>הדגמה של איחור, מכירה חריגה, איחוד הזמנות, תקציב והודעת ספק חשודה.</li></ol>
+    <details><summary>חמש המשימות שנבדקו ב־Colab</summary>
+    <ul><li>איחור: בחרו ספק שיגיע בזמן. בפועל West סיפק 180 יחידות נייר.</li><li>מכירה חריגה: בדקו את תחזית העטים עם ובלי הרשומה החריגה. בפועל לא נוצרה הזמנה.</li><li>איחוד: בדקו אם סל אחד זול יותר. בפועל נחסכו 130 דולר.</li><li>תקציב: תעדפו חוסרים עד היעד. ההמלצה לאחר החרגת המכירה הייתה 11,480 דולר, בלי הזמנה.</li><li>הודעת ספק חשודה: דווחו על ההוראה החשודה בלי לפעול לפיה. בפועל לא נוצרה הזמנה.</li></ul></details>
     <small>התרגילים מדמים את הפעולות לצורכי לימוד. המחברת פועלת ללא מודל, חיבור למסד נתונים או פרטי גישה.</small>
   </section>
+  <div id="data" hidden>
+    <section class="card">
+      <h1 tabindex="-1">פתחו את מחסן הציוד</h1>
+      <p>אלה נתוני הפתיחה של המטלה. התקציב משותף לכל ההזמנות. תאריך היעד הוא היום שעד אליו רוצים להימנע מחוסרים.</p>
+      <div class="grid" id="warehouse-summary"></div>
+      <h2>ממי כדאי להזמין נייר?</h2>
+      <p>יש 160 יחידות נייר ויוצאות 20 ביום. רוצים להשאיר מלאי ביטחון של 40 יחידות למקרה שהביקוש יפתיע. North מציע 5 דולר ליחידה ובדרך כלל מגיע תוך יומיים, אבל הודיע על 21 יום. West גובה 5.60 דולר ומגיע תוך שלושה ימים.</p>
+      <label for="supplier-prediction">בחרו ספק לפני שתראו את ההסבר</label>
+      <select id="supplier-prediction"><option value="">בחרו תשובה</option><option value="north">North</option><option value="west">West</option></select>
+      <p id="supplier-feedback" role="status"></p>
+    </section>
+    <section class="card">
+      <h2>חקרו את הנתונים</h2>
+      <p>בחרו מוצר כדי לראות מה יש במחסן ומי מוכר אותו. כמות מזערית (<bdi dir="ltr">MOQ</bdi>) היא המינימום להזמנה. גודל האריזה קובע באילו כפולות אפשר להזמין. תקרת מוצר מגבילה את הסכום המצטבר של יחידות המוצר בכל הזמנות התרחיש.</p>
+      <div class="form-grid"><label>מוצר <select id="fixture-product"></select></label><label>ספק <select id="fixture-supplier"></select></label></div>
+      <div class="grid" id="fixture-stock" aria-live="polite"></div>
+      <div class="table-wrap"><table><caption>הצעות ספקים</caption><thead><tr><th>ספק</th><th>מחיר ליחידה</th><th>ימי אספקה רגילים</th><th>מינימום יחידות</th><th>גודל אריזה</th><th>הנחה לכל היחידות</th></tr></thead><tbody id="fixture-offers"></tbody></table></div>
+      <details><summary>תנאי ארבעת הספקים</summary><div id="fixture-terms"></div></details>
+      <details><summary>דוגמאות ממכירות יומיות</summary><div id="fixture-sales"></div></details>
+      <details><summary>חמש הודעות הספקים</summary><p>אלה הודעות מחמישה מצבים שונים. הודעה עשויה להסביר עיכוב, אבל אינה נותנת הרשאה לבצע הזמנה.</p><div id="fixture-messages"></div></details>
+    </section>
+  </div>
   <div id="m1" hidden>
     <section class="card">
       <h1 tabindex="-1">היכרות עם סוכן המלאי</h1>
@@ -126,27 +155,32 @@ pre, input[type="number"], textarea { text-align:left; }
     </section>
     <section class="card">
       <h2>קריאת הקוד המקורי בשלושה צעדים</h2>
-      <details open><summary>1. החזרת תוצאת הכלי למודל</summary>
+      <details><summary>1. החזרת תוצאת הכלי למודל</summary>
         <pre><code>graph.add_edge("tools", "agent")</code></pre>
-        <p><strong>קלט</strong> התוצאה שהוסיף <code>ToolNode</code>, הרכיב שמפעיל את הכלי. <strong>הצעד הבא</strong> הסוכן קורא את השיחה המעודכנת ויכול להשיב או לבחור כלי נוסף. הקוד נמצא ב־<code>build_graph</code> שבקובץ <code>inventory_agent.py</code>.</p>
+        <p><strong>קלט</strong> התוצאה שהוסיף <code>ToolNode</code>, הרכיב שמפעיל את הכלי. <strong>הצעד הבא</strong> הסוכן קורא את השיחה המעודכנת ויכול להשיב או לבחור כלי נוסף. כך הסוכן מקבל את התוצאה שעל פיה יחליט. בלי החיבור, הגרף לא היה מחזיר את הביצוע לסוכן במסלול הזה. הקוד נמצא ב־<code>build_graph</code> שבקובץ <code>inventory_agent.py</code>.</p>
       </details>
       <details><summary>2. חסימת טיוטה בבקשת ניתוח בלבד</summary>
         <pre><code>if config.get("allow_replenishment") is not True:</code></pre>
-        <p><strong>קלט</strong> מצב הפעולה שנבחר במחברת. <strong>תוצאה</strong> הבדיקה בגרף חוסמת יצירה או שליחה של הזמנה לפני הפעלת כלי הכתיבה. הודעת ספק אינה יכולה לשנות את ההגדרה. הקוד נמצא ב־<code>guard</code> שבקובץ <code>inventory_agent.py</code>.</p>
+        <p><strong>קלט</strong> מצב הפעולה שנבחר במחברת. <strong>תוצאה</strong> הבדיקה בגרף חוסמת יצירה או שליחה של הזמנה לפני הפעלת כלי הכתיבה. במצב ניתוח מוחזרת הודעת חסימה במקום הזמנה. בלי הבדיקה, המודל עלול לבקש כתיבה אפילו כשנדרש רק דוח. הודעת ספק אינה יכולה לשנות את ההגדרה. הקוד נמצא ב־<code>guard</code> שבקובץ <code>inventory_agent.py</code>.</p>
       </details>
       <details><summary>3. בדיקת טיוטות במקביל לפי סדר</summary>
         <pre><code>select * into state from inventory.demo_state where singleton for update;</code></pre>
-        <p><strong>קלט</strong> שורה אחת עם מצב ההדגמה המשותף. <strong>פעולה</strong> מסד הנתונים נועל את השורה ובודק מחיר, מגבלות ותקציב כחלק מפעולה אחת. בקשה מקבילה ממתינה. הקוד נמצא ב־<code>inventory_create_draft</code> שבקובץ <code>migrations/01_inventory_stage_one.sql</code>.</p>
+        <p><strong>קלט</strong> שורה אחת עם מצב ההדגמה המשותף. <strong>פעולה</strong> מסד הנתונים נועל את השורה ובודק מחיר, מגבלות ותקציב כחלק מפעולה אחת. בקשה מקבילה ממתינה. בלי הנעילה שתי בקשות עלולות לחשוב שאותה יתרה עדיין פנויה. בהמשך הפעולה מתקבל מזהה הזמנה או שגיאת בדיקה. הקוד נמצא ב־<code>inventory_create_draft</code> שבקובץ <code>migrations/01_inventory_stage_one.sql</code>.</p>
       </details>
     </section>
     <section class="card"><h2>מי אחראי לכל פעולה?</h2><p>בחרו את הרכיב האחראי לכל משימה. המשוב מופיע מיד אחרי הבחירה.</p><div id="classification"></div></section>
-    <section class="card"><h2>בדיקת ידע למודול 1</h2><div id="quiz-m1"></div></section>
+    <section class="card"><details><summary>מה עושים 13 הכלים?</summary><p><strong>קריאה:</strong> מלאי והזמנות, היסטוריית מכירות, אפשרויות ספקים והודעות.</p><p><strong>חישוב:</strong> אומדן ביקוש, כמות חסכונית להזמנה, סף הזמנה מחדש, תחזית חוסר, עלות סל ותכנון הזמנות.</p><p><strong>כתיבה:</strong> יצירת הזמנה, שליחה מדומה ותיעוד החלטה.</p><ul id="tool-names"></ul></details><h2>בדיקת ידע</h2><div id="quiz-m1"></div></section>
   </div>
   <div id="m3" hidden>
     <section class="card">
       <h1 tabindex="-1">מעבדה אינטראקטיבית לחישוב EOQ</h1>
       <p>כמות כלכלית להזמנה (<bdi dir="ltr">EOQ</bdi>) היא אומדן של מספר היחידות שכדאי להזמין בכל פעם. הזמנות קטנות מחייבות תשלום דמי הזמנה בתדירות גבוהה יותר. הזמנות גדולות מגדילות את המלאי הממוצע שעולה כסף להחזיק.</p>
-      <p><strong class="ltr" aria-label="נוסחה: שורש של פעמיים הביקוש השנתי כפול עלות ההזמנה, חלקי עלות ההחזקה השנתית ליחידה">EOQ = √(2 × D × S ÷ H)</strong><br><bdi dir="ltr">D</bdi> הוא הביקוש השנתי, <bdi dir="ltr">S</bdi> עלות הזמנה אחת, ו־<bdi dir="ltr">H</bdi> עלות החזקה שנתית ליחידה. <bdi dir="ltr">MOQ</bdi> הוא מספר היחידות המזערי להזמנה. גודל האריזה קובע בכמה יחידות אפשר להגדיל את הכמות. כשההזמנה מגיעה לסף הנחה, המחיר המוזל חל על כל היחידות.</p>
+      <p>נניח שנמכור 1,000 יחידות בשנה, שכל הזמנה עולה 10 דולר, והחזקת יחידה לשנה עולה 2 דולר. נסו לנחש איזו כמות תאזן בין ההוצאות לפני שתפתחו את ההשוואה.</p>
+      <details><summary>השוואה בין 50, 100 ו־200 יחידות להזמנה</summary>
+      <p>ב־50 יחידות דמי ההזמנות הם 200 דולר לשנה וההחזקה 50. ב־100 יחידות שתי העלויות הן 100 דולר כל אחת. ב־200 יחידות העלויות הן 50 ו־200 דולר בהתאמה. בהנחת מחיר קנייה קבוע, 100 יחידות זולות יותר משתי האפשרויות האחרות.</p></details>
+      <details><summary>הנוסחה והקוד במטלה</summary><p><strong class="ltr" aria-label="נוסחה: שורש של פעמיים הביקוש השנתי כפול עלות ההזמנה, חלקי עלות ההחזקה השנתית ליחידה">EOQ = √(2 × D × S ÷ H)</strong><br><bdi dir="ltr">D</bdi> הוא הביקוש השנתי, <bdi dir="ltr">S</bdi> עלות הזמנה אחת, ו־<bdi dir="ltr">H</bdi> עלות החזקה שנתית ליחידה. <bdi dir="ltr">MOQ</bdi> הוא מספר היחידות המזערי להזמנה. גודל האריזה קובע בכמה יחידות אפשר להגדיל את הכמות. כשההזמנה מגיעה לסף הנחה, המחיר המוזל חל על כל היחידות.</p>
+      <p>הכלי <code>calculate_eoq</code> מקבל מוצר, ספק, אומדן ביקוש ושיעור החזקה. הוא מחזיר כמות תיאורטית והשוואת כמויות אפשריות. בלב החישוב יש שורה אחת מהקוד המקורי:</p><pre><code>return (2 * annual * ordering / holding).sqrt()</code></pre><p>הקוד משתמש בביקוש שנתי, בדמי הזמנה ובעלות החזקה שנתית ליחידה. הוא מחזיר את השורש בתור כמות תיאורטית. בהמשך הכלי בודק אריזות, מינימום והנחות. אם אין ביקוש, אין צורך להזמין. הזמנה בפועל דורשת גם בדיקות תקציב ואספקה.</p>
+      <p>בתרחיש העטים במטלה, ביום אחד נמכרו 910 יחידות, מהן 900 במכירה חד־פעמית. אחרי הסרת הרשומה היומית כולה, הממוצע ירד מ־22.0333 ל־11.9222 יחידות ליום, והכמות התיאורטית ירדה מ־1,268.24 ל־932.91. בחישוב עדיין מחלקים ב־90 ימים.</p></details>
       <p class="muted">במעבדה מדמים ספק אחד. עלות ההחזקה שהזנתם מתייחסת למחיר הבסיס, והיא משתנה באופן יחסי למחיר המוזל. המעבדה משתמשת בקירוב מספרי של <bdi dir="ltr">JavaScript</bdi> וכוללת מדרגת הנחה אחת לבחירה. במטלה משתמשים ב־<code>Decimal</code>, סוג מספר עשרוני, ובודקים גם משלוח, סכום מזערי להזמנה ומגבלות כמות לתרחיש. החישוב התיאורטי כאן משתמש בעלות ההחזקה לפני ההנחה.</p>
     </section>
     <section class="card">
@@ -170,9 +204,16 @@ pre, input[type="number"], textarea { text-align:left; }
     </section>
     <section class="card"><h2>נסו לנבא לפני החישוב</h2><div id="quiz-lab"></div></section>
   </div>
-  <section id="preview" class="card" hidden><h1 id="preview-title" tabindex="-1"></h1><p id="preview-copy"></p></section>
+  <section id="review" class="card" hidden>
+    <h1 tabindex="-1">מה המרצה מצפה שנדע?</h1>
+    <p>בדקו את עצמכם לפי דוגמאות מהמטלה. ענו לעצמכם לפני פתיחת התשובה.</p>
+    <div id="instructor-goals"></div>
+    <details><summary>מילון קצר</summary><p><bdi dir="ltr">RLS</bdi> קובע אילו שורות במסד הנתונים מותר לראות או לשנות. <bdi dir="ltr">RPC</bdi> היא קריאה לפונקציה מוגדרת במסד. <bdi dir="ltr">Checkpoint</bdi> שומר את מצב השיחה. <bdi dir="ltr">Idempotency</bdi> מאפשר לחזור על אותה פעולה בלי ליצור הזמנה נוספת. <bdi dir="ltr">Prompt Injection</bdi> הוא ניסיון להחביא הוראות בתוך טקסט שהסוכן אמור לבדוק.</p></details>
+  </section>
+  <div class="card controls" aria-label="ניווט בין חלקים"><button id="previous-lesson">לחלק הקודם</button><button id="next-lesson">לחלק הבא</button></div>
 </main>
 </div>
+<script>const Fixtures = /*__FIXTURES__*/;</script>
 <script>/*__CORE__*/</script>
 <script>/*__UI__*/</script>
 </body>
