@@ -1,100 +1,402 @@
-"""Generate the offline Colab academy, its source map, and the traceability matrix."""
+"""Build a sequential, offline Colab lesson from the original assignment blobs."""
 
 import argparse
 from html import escape
 import json
 from pathlib import Path
+import re
 import runpy
 
 ROOT = Path(__file__).resolve().parent
 DEST = ROOT / "inventory_agent_academy.ipynb"
 MATRIX = ROOT / "learning_objectives.md"
+LESSON = runpy.run_path(str(ROOT / "academy" / "seminar.py"))
+TABLES = LESSON["TABLES"]
+EXTRA_REFS = [
+    ("sql", "inventory · הסכימה העסקית", 1, 1, 1),
+    *[("sql", f"inventory.{name}", first, last, first) for name, _, _, first, last in TABLES],
+    ("sql", "inventory.reset_demo · טווח האיפוס", 89, 107, 99),
+    ("sql", "inventory.reset_demo · ספקים ומוצרים", 109, 126, 114),
+    ("sql", "inventory.reset_demo · הצעות והנחות", 127, 141, 137),
+    ("sql", "inventory.reset_demo · מוצרים פעילים והרצה", 154, 169, 160),
+    ("sql", "inventory.advance_clock", 173, 183, 179),
+    ("svc", "InventoryService._rpc", 191, 211, 193),
+    ("svc", "rounded", 111, 114, 113),
+    ("svc", "money", 39, 41, 40),
+    ("agent", "build_graph · bind_tools", 117, 119, 119),
+    ("agent", "new_thread_id", 55, 58, 58),
+    ("agent", "run_turn · התחלת גרף עם הודעת המשתמש", 191, 201, 192),
+    ("agent", "build_graph · מעבר לפי קריאת כלי", 162, 168, 166),
+    ("agent", "build_graph · חזרה לכלי או למודל", 162, 168, 167),
+    ("agent", "build_graph · בדיקה לפני הפעלת הכלי", 155, 160, 156),
+    ("probe", "ScriptedModel.invoke", 64, 77, 75),
+    ("builder", "build · תאי מפעיל", 208, 228, 215),
+    ("notebookTests", "test_generated_notebook_and_scripted_graph", 9, 12, 9),
+    ("checkpointChecks", "sanity_checkpoints · בדיקות אחסון", 1, 18, 1),
+    ("unit", "test_all_tools_reject_unexpected_top_level_fields", 177, 188, 177),
+    ("pg", "test_concurrent_budget_enforcement · המתנה ודחייה", 155, 168, 165),
+]
+TOKEN = re.compile(
+    r"""("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:\#|--).*|\b(?:create|table|schema|primary|foreign|"""
+    r"""key|references|check|not|null|select|from|where|return|if|else|then|with|raise|update|"""
+    r"""insert|grant|revoke|def|class|for|in|False|True|None)\b)""", re.IGNORECASE,
+)
 
 
 def load_content():
     sources = ROOT / "academy"
     load = runpy.run_path(str(sources / "source_map.py"))
     extract = runpy.run_path(str(sources / "fixtures.py"))["fixture_snapshot"]
-    content = load["curriculum"](ROOT)
+    content = load["curriculum"](ROOT, EXTRA_REFS)
     content["fixtures"] = extract(load["original"](load["FILES"]["sql"]))
     return content
 
 
-def build_page(content=None):
-    if content is None:
-        content = load_content()
-    data = json.dumps(content, ensure_ascii=False).replace("<", "\\u003c")
-    page = (ROOT / "academy" / "prototype.html").read_text(encoding="utf-8-sig")
-    script = (ROOT / "academy" / "ui.js").read_text(encoding="utf-8-sig")
-    if "</script" in script.lower():
-        raise ValueError("Unsafe inline script")
-    return page.replace("/*__DATA__*/", data).replace("/*__UI__*/", script)
+def markdown(source, **metadata):
+    return {"cell_type": "markdown", "metadata": metadata, "source": source.splitlines(keepends=True)}
 
 
-def markdown(source):
-    return {"cell_type": "markdown", "metadata": {}, "source": source.splitlines(keepends=True)}
+def code(source, tag):
+    return {"cell_type": "code", "metadata": {"tags": [tag]}, "source": source.splitlines(keepends=True),
+            "outputs": [], "execution_count": None}
+
+
+def rtl(text):
+    return f'<div dir="rtl" lang="he" style="line-height:1.65">\n{text}\n</div>'
+
+
+def paragraph(text):
+    return f"<p>{escape(text)}</p>"
+
+
+def ltr(value):
+    return f'<bdi dir="ltr"><code>{escape(str(value))}</code></bdi>'
+
+
+def table(headings, rows):
+    header = "".join(f'<th scope="col">{heading}</th>' for heading in headings)
+    body = "".join("<tr>" + "".join(f"<td>{value}</td>" for value in row) + "</tr>" for row in rows)
+    return f'<table style="text-align:start"><thead><tr>{header}</tr></thead><tbody>{body}</tbody></table>'
+
+
+def syllabus():
+    items = "".join(f'<li><a href="#academy-{number}">{escape(title)}</a></li>'
+                    for number, (title, _) in enumerate(LESSON["CHAPTER_INTROS"]))
+    return markdown("# האקדמיה לסוכן המלאי\n\n" + rtl(
+        "<p>אפשר לקרוא מההתחלה בלי להריץ דבר. כשתגיעי לתרגיל, הריצי קודם את תא הכנת הפעילויות ואז את תא התרגיל. "
+        "כל קטע מהמטלה מסומן במיקום המקורי ומופיע לקריאה. תאי ההדגמה נפרדים ואינם מתחברים למודל או למסד.</p>"
+        "<h2>תוכן עניינים</h2><ol start=\"0\">" + items + "</ol>"
+        "<p>קטעי המקור מהקומיט " + ltr("72198544941cfc6befe877170e667f71c4712556")
+        + ". לחיצה על קישור מקור פותחת את GitHub רק אם בוחרים לצאת מהמחברת.</p>"))
+
+
+def highlight(text):
+    parts = []
+    end = 0
+    for match in TOKEN.finditer(text):
+        parts.append(escape(text[end:match.start()]))
+        token = match.group()
+        color = "#73541c" if token.startswith(("#", "--")) else "#98391d" if token[0] in "\"'" else "#244fb1"
+        parts.append(f'<span style="color:{color}">{escape(token)}</span>')
+        end = match.end()
+    parts.append(escape(text[end:]))
+    return "".join(parts)
+
+
+def raw_ref(ref):
+    start = ref["first"] - ref["start"]
+    count = ref["last"] - ref["first"] + 1
+    return "\n".join(ref["lines"][start:start + count]), ref["first"], ref["focus"]
+
+
+def original_code(ref):
+    text, first, focus = raw_ref(ref)
+    lines = []
+    for offset, line in enumerate(text.split("\n"), first):
+        style = ' style="background:#fff2ca;font-weight:bold"' if offset == focus else ""
+        lines.append(f'<span{style}><span style="color:#566779" aria-hidden="true">{offset:>3}  </span>'
+                     f'<span data-original-line="{offset}">{highlight(line)}</span></span>')
+    block = '<pre dir="ltr" style="text-align:left;overflow:auto;background:#f5f7fb;border:1px solid #d9e3ee;padding:.85rem"><code>'
+    location = f'<div dir="ltr"><strong>{escape(ref["symbol"])}</strong> · <a href="{escape(ref["url"])}">'
+    location += f'{escape(ref["file"])}:{first}–{ref["last"]}</a></div>'
+    return markdown(location + block + "\n".join(lines) + "</code></pre>",
+                    original={key: ref[key] for key in ("file", "first", "last", "focus", "url")})
+
+
+def explain_reference(ref):
+    if ref["note"]:
+        return markdown(rtl(paragraph(ref["note"])))
+    return None
+
+
+def activity(prompt, choices, expected, explanation, ref, title="תרגול קצר"):
+    spec = (prompt, choices, expected, explanation, raw_ref(ref))
+    fallback = rtl("<p>" + escape(prompt) + "</p><details><summary>תשובה להסבר עצמי</summary>"
+                   + paragraph(str(expected) + " · " + explanation) + "</details>")
+    return [markdown(fallback), code(f"#@title {title}\nquestion{spec!r}\n", "question")]
+
+
+def chapter_zero(content):
+    f = content["fixtures"]
+    paper, pens = f["products"][:2]
+    roles = [
+        ("LLM", "מודל שפה שמפרש בקשות והודעות, בוחר כלי ומנסח תשובה."),
+        ("Python", "פונקציות עם כללים קבועים. הן קוראות נתונים ומחשבות, למשל, עלות סל או ביקוש."),
+        ("LangGraph", "מנהל את התור ומעביר את תוצאת הכלי בחזרה למודל."),
+        ("PostgreSQL", "שומר נתונים, בודק כתיבות ומונע חריגה מתקציב גם כשבקשות חופפות."),
+        ("Supabase", "השירות שמארח את PostgreSQL ומאפשר לפנות לפונקציות מוגדרות מראש."),
+    ]
+    yield markdown("### מי עושה מה?\n\n" + rtl(
+        table(["רכיב", "התפקיד שלו"], [(ltr(name), description) for name, description in roles]) +
+        paragraph("מודל טוב בקריאת טקסט כמו הודעת איחור. חישוב מחיר צריך להיות ניתן לבדיקה, ולכן הוא מתבצע בקוד. "
+                  "גם מודל שבחר ספק מוצלח אינו יכול להבטיח שהיתרה נשארה פנויה. המסד בודק את היתרה בזמן כתיבה.") +
+        paragraph("הכלים הם כמו פעולות בתפריט: אפשר לבקש תמונת מלאי או ליצור טיוטה עם שדות מוגדרים. "
+                  "אי אפשר להעביר למודל מסוף SQL חופשי.")))
+    rows = [
+        ("מוצרים וספקים", f'{len(f["products"])} מוצרים, {len(f["suppliers"])} ספקים, {len(f["offers"])} הצעות'),
+        ("מכירות", f'{sum(p["count"] for p in f["products"]):,} רשומות, 180 ימים לכל מוצר'),
+        ("הודעות", f'{len(f["messages"])} הודעות ספק, אחת לכל תרחיש'),
+        ("תאריך ויעד", ltr(f["day"]) + " עד " + ltr(f["deadline"])),
+        ("תקציב משותף", ltr(f'${f["budget"]:,}') + " לכל הזמנות ההרצה"),
+        ("נייר", f'{paper["stock"]} במחסן, {paper["daily"]} ביום, מלאי ביטחון {paper["safety"]}, תקרה {paper["cap"]:,}'),
+        ("עטים", ltr(pens["sku"]) + f' · {pens["event"]["quantity"]} קופסאות ביום החריג'),
+        ("אפשרויות נייר", "North: 5 דולר, בדרך כלל יומיים. West: 5.60 דולר, שלושה ימים. North מדווח על 21 ימי אספקה בתרחיש האיחור."),
+    ]
+    yield markdown("### אילו נתונים יש במטלה?\n\n" + rtl(table(["נתון", "מה יש בדוגמה"], rows)))
+    yield markdown("### מפת 11 הטבלאות העסקיות\n\n" + rtl(
+        table(["שם", "מה נשמר", "איך זה מתחבר"],
+              [(ltr(name), escape(purpose), escape(relation)) for name, purpose, relation, _, _ in TABLES])))
+    yield markdown("### ארבעה שלבים, לפי סדר\n\n" + rtl(table(
+        ["שלב", "מה בונים"], [(str(i), paragraph(text)) for i, text in enumerate([
+            "מסד עם נתוני פתיחה והגנות על הזמנות.", "כלי Python ובדיקות שאפשר להריץ בלי מודל.",
+            "סוכן LangGraph במחברת Colab, עם שיחה שניתן לשחזר.", "חמישה תרחישים, מעקב אחר פעולות וראיות שנשמרו."
+        ], 1)])))
+
+
+def chapter_one(by_symbol):
+    yield markdown(rtl(table(["מושג", "מה הוא אומר כאן"], [
+        ("סכימה וטבלה", "סכימה מקבצת אובייקטים במסד; טבלה מקבצת רשומות מסוג אחד."),
+        ("מיגרציה", "קובץ SQL שנבדק ומוחל פעם אחת כמבנה או שינוי מתועד."),
+        ("מפתח ראשי וזר", "ראשי מזהה רשומה. זר מפנה לרשומה בטבלה קשורה, למשל להצעת ספק–מוצר."),
+        ("אילוץ", "כלל שהמסד בודק בעת כתיבה, למשל כמות שלמה וחיובית."),
+        ("Fixtures", "נתוני פתיחה קבועים שמאפשרים לקבל שוב את אותו תרחיש."),
+        ("RLS והרשאות", "הרשאה קובעת אם תפקיד יכול להשתמש באובייקט. RLS מגביל גישה ברמת שורה."),
+        ("RPC", "בקשת שירות לפונקציית מסד בעלת שם וקלט מוגדר."),
+    ])))
+    yield original_code(by_symbol["inventory · הסכימה העסקית"])
+    for name, purpose, _, _, _ in TABLES:
+        yield markdown(f"### {name}\n\n" + rtl(paragraph(purpose)))
+        ref = by_symbol[f"inventory.{name}"]
+        yield original_code(ref)
+        yield markdown(rtl(table(["קוד", "משמעות"],
+                                 [(ltr(line), escape(note)) for line, note in LESSON["TABLE_NOTES"][name]])))
+        if name == "products":
+            yield markdown(rtl(table(["מוצר", "יחידה", "ביקוש פתיחה", "תקרה"],
+                                     [(ltr(p["sku"]), ltr(p["unit"]), str(p["daily"]), str(p["cap"]))
+                                      for p in by_symbol["products"][:2]])))
+            yield from activity("באיזו שורה נמנע ערך ביקוש יומי שלילי? הקלידי את מספר השורה.",
+                                None, "12", "CHECK בודק שערך daily_units אינו קטן מאפס.",
+                                {**ref, "focus": 12}, "מציאת שורת SQL")
+
+
+def lesson_card(card, index, *, show_question=True):
+    title = card["title"]
+    yield markdown(f'### <span dir="auto">{escape(title)}</span>\n\n' + rtl(
+        paragraph("דרישת המטלה · " + card["requirement"]) +
+        paragraph(card["body"]) + paragraph(card["calls"])),
+        lesson=card["id"], chapter=index)
+    for ref in card["sources"]:
+        yield original_code(ref)
+        note = explain_reference(ref)
+        if note:
+            yield note
+    if title in LESSON["TOOL_STEPS"]:
+        yield markdown(rtl(paragraph(LESSON["TOOL_STEPS"][title])))
+    if show_question:
+        yield markdown(rtl("<details><summary>נסי להסביר · " + escape(card["question"]) +
+                           "</summary>" + paragraph(card["answer"]) + "</details>"))
+
+
+def loop_steps(by_symbol):
+    get = by_symbol.__getitem__
+    edge = get("build_graph · מעבר לפי קריאת כלי")
+    invoke = get("agent")
+    return [
+        ("המשתמשת שולחת בקשה", "משלבים את הבקשה, למשל בדיקת נייר, כהודעת HumanMessage בתור.", get("run_turn · התחלת גרף עם הודעת המשתמש")),
+        ("המודל קורא את השיחה", "צומת agent מזמן את המודל עם הוראות המערכת והודעות קיימות.", invoke),
+        ("המודל מבקש כלי", "למשל בקשה מובנית ל־list_inventory. קשירת הכלים מספקת למודל את השמות ואת הסכמות.", get("build_graph · bind_tools")),
+        ("הגרף מנתב לצומת הכלים", "tools_condition מנתב ל־tools כאשר התשובה כוללת קריאת כלי.", edge),
+        ("הכלי פועל", "ToolNode מנהל את ההפעלה ומפעיל את guard. בקריאת מלאי השירות קורא את תמונת המצב.", get("build_graph · בדיקה לפני הפעלת הכלי")),
+        ("התוצאה נכנסת לשיחה", "ToolNode מחזיר הודעת ToolMessage. הקוד שלנו מציג אותה בזרם העדכונים. החיבור להודעות נעשה ב־LangGraph.", {**get("run_turn · התחלת גרף עם הודעת המשתמש"), "focus": 197}),
+        ("הביצוע חוזר לסוכן", "הקשת מהכלים לסוכן מאפשרת לקרוא את תוצאת המלאי בתור הנוכחי.", get("build_graph · חזרה לכלי או למודל")),
+        ("המודל מחליט אם נדרש עוד כלי", "הפנייה הבאה כוללת את התוצאה. בקשה נוספת, למשל להצעת מחיר, תחזיר את הגרף לכלים.", invoke),
+        ("התור מסתיים", "תשובה בלי קריאת כלי מנותבת ל־END. הצ׳קפוינט שומר את מצב השיחה לפי מזהה.", edge),
+    ]
 
 
 def build_notebook(content=None):
     if content is None:
         content = load_content()
-    intro = """<div dir="rtl" lang="he">
-<h1>האקדמיה לסוכן המלאי</h1>
-<p>הפעילו את התא ״פתיחת האקדמיה״. התחילו בהסבר המטלה או עברו ישירות לפרק לפי מספר הפרומפט. אפשר לחפש לפי מושג או שם פונקציה ב״איפה זה נמצא בקוד?״.</p>
-<p>כל ההפעלות כאן הן מקומיות. לקישורים לקוד המקורי ב־GitHub נדרש חיבור נפרד, והקטעים עצמם זמינים גם בתוך המחברת.</p>
-</div>"""
-    frame = (
-        '<iframe title="האקדמיה לסוכן המלאי" sandbox="allow-scripts" '
-        'style="width:100%;height:960px;border:0;border-radius:12px" '
-        f'srcdoc="{escape(build_page(content), quote=True)}"></iframe>'
-    )
-    code = {"cell_type": "code", "metadata": {"cellView": "form"}, "execution_count": None, "outputs": [],
-            "source": ['#@title פתיחת האקדמיה\n', 'from IPython.display import HTML, display\n',
-                       f'display(HTML({frame!r}))']}
-    fallback = ['<div dir="rtl" lang="he"><h2>קריאה ידנית אם הממשק אינו מופיע</h2>']
-    for number, (title, _, introduction) in enumerate(content["chapters"]):
-        fallback.append(f"<h3>{number} · {escape(title)}</h3><p>{escape(introduction)}</p>")
-        for card in (card for card in content["cards"] if card["chapter"] == number):
-            ref = card["sources"][0]
-            focus = escape(ref["lines"][ref["focus"] - ref["start"]])
-            fallback.append(f'<details><summary>{escape(card["title"])}</summary><p>{escape(card["body"])}</p>'
-                            f'<p>{escape(card["question"])}</p><p>{escape(card["answer"])}</p>'
-                            f'<p dir="ltr">{escape(ref["file"])}:{ref["focus"]}</p>'
-                            f'<pre dir="ltr" style="text-align:left"><code>{focus}</code></pre></details>')
-    fallback.append("</div>")
-    return {"cells": [markdown(intro), code, markdown("\n".join(fallback))],
-            "metadata": {"colab": {"name": DEST.name},
-                         "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
-                         "language_info": {"name": "python"}},
-            "nbformat": 4, "nbformat_minor": 4}
+    by_symbol = {ref["symbol"]: ref for card in content["cards"] for ref in card["sources"]}
+    by_symbol.update({ref["symbol"]: ref for ref in content["extra_refs"]})
+    by_symbol["products"] = content["fixtures"]["products"]
+    cards = {card["title"]: card for card in content["cards"]}
+    cells = [syllabus()]
+    for index, (title, intro) in enumerate(LESSON["CHAPTER_INTROS"]):
+        cells.append(markdown(f'<a id="academy-{index}"></a>\n\n## {index} · {title}\n\n' + rtl(paragraph(intro)),
+                              chapter_heading=index))
+        if index == 0:
+            cells.extend(chapter_zero(content))
+            cells.append(code((ROOT / "academy" / "activities.py").read_text(encoding="utf-8-sig"), "setup"))
+            cells.extend(activity(
+                "התאימי אחריות לרכיב. מי יכול לדחות כתיבה גם אם המודל החליט להזמין?",
+                ["מודל השפה", "PostgreSQL", "הודעת הספק"], "PostgreSQL",
+                "המודל יכול לבקש לכתוב. מסד הנתונים מחזיק את היתרה ומאמת אותה לפני כתיבה.",
+                cards["תקציב ונעילה"]["sources"][1], "התאמת אחריות לרכיב"))
+        if index == 1:
+            cells.extend(chapter_one(by_symbol))
+        if index == 2:
+            cells.append(markdown(rtl(paragraph("השירות מקבל לקוח Supabase ומבקש RPC ידוע. שמות השדות נובעים מחתימת "
+                                                "הפונקציה, ותיאורים עוזרים למודל לבחור כלי מתאים. "
+                                                "מפתח גישה ותקציב אינם שדות שהמודל יכול למסור."))))
+            cells.append(original_code(by_symbol["InventoryService._rpc"]))
+        stage_cards = [card for card in content["cards"] if card["chapter"] == index]
+        for pos, card in enumerate(stage_cards):
+            if index == 4 and pos < len(LESSON["SCENARIO_PATHS"]):
+                name, path, purpose = LESSON["SCENARIO_PATHS"][pos]
+                cells.append(markdown(rtl(paragraph("נתיב כלים רלוונטי · " + name) +
+                                          ltr(path) + paragraph(purpose))))
+            cells.extend(lesson_card(card, index))
+            if card["title"] == "טבלאות, קשרים ונתוני הפתיחה":
+                for symbol in ("inventory.reset_demo · טווח האיפוס", "inventory.reset_demo · ספקים ומוצרים",
+                               "inventory.reset_demo · הצעות והנחות", "inventory.reset_demo · מוצרים פעילים והרצה",
+                               "inventory.advance_clock"):
+                    cells.append(original_code(by_symbol[symbol]))
+                cells.append(markdown(rtl(paragraph(
+                    "איפוס מוחק רשומות דמו עסקיות, טוען נתונים קבועים, ובוחר מוצרים פעילים לפי תרחיש. הוא מחזיר "
+                    "מזהה חדש ומשאיר היסטוריית צ׳קפוינט. השעון מתקדם רק בפעולת מפעיל עם מזהה הרצה מתאים ומספר ימים חיובי."))))
+            if card["title"] == "הגנת טיוטה: סוג קלט, MOQ, מחיר, תקרה ותקציב":
+                cells.append(markdown(rtl(table(["דרישה", "אם נסיר את הבדיקה"], [
+                    ("כמות שלמה ושורה יחידה לכל מוצר", "קלט חלקי או שתי שורות לאותו מוצר מקשות לקבוע מה נרכש. הבדיקה נעשית לפני המרה והכנסה."),
+                    ("קשר להצעה, כמות מזערית וכפולת אריזה", "טיוטה יכולה להכיל מוצר שהספק אינו מוכר או כמות שהוא לא יכול לספק."),
+                    ("תקרה מצטברת", "שתי טיוטות חוקיות בפני עצמן יכולות לחרוג יחד, גם דרך ספקים שונים."),
+                    ("תמחור ב־SQL", "מחיר שחושב מוקדם יותר עלול להתאים להצעה או לסל אחרים."),
+                    ("סכימת תקציב תחת נעילה", "שתי עסקאות יכולות לחשוב שנשאר להן אותו כסף."),
+                ]))))
+                cells.extend(activity(
+                    "כבר שמרנו 700 יחידות נייר. מה יקרה לעוד טיוטה של 700 מאותו מוצר אצל ספק אחר?",
+                    ["תידחה בגלל התקרה המצטברת", "תישמר כי הספק אחר", "תישמר כי 700 קטן מ־1,200"],
+                    "תידחה בגלל התקרה המצטברת",
+                    "המסד סוכם יחידות לפי הרצה ומוצר, בלי לסנן לפי ספק. 1,400 גדול מ־1,200.",
+                    card["sources"][1], "חיזוי דחיית טיוטה"))
+            if card["title"] == "טיוטה, שליחה, קבלה וניסיון חוזר":
+                cells.extend(activity(
+                    "אותו מפתח הגיע שוב עם ספק זהה ושורות זהות. מה תחזיר פונקציית הטיוטה?",
+                    ["את ההזמנה הקיימת", "טיוטה חדשה", "הודעת חריגה מהתקציב"], "את ההזמנה הקיימת",
+                    "המסד מוצא את המפתח בהרצה, משווה תוכן ומחזיר רשומה לפני שמירת סכום נוסף.",
+                    card["sources"][0], "קריאת תנאי ניסיון חוזר"))
+            if card["title"] == "calculate_eoq":
+                ref = by_symbol["eoq"]
+                source = raw_ref(ref)[0]
+                cells.extend([
+                    markdown(rtl(paragraph("ניסוי מקומי: הפעילי רק את פונקציית EOQ הטהורה המקורית עם הערכים מהבדיקה. "
+                                            "לפני ההרצה, נסי לנחש מה יקרה כשאין ביקוש."))),
+                    code("#@title ניסוי בפונקציה המקורית ללא גישה למסד\nfrom decimal import Decimal\n\n"
+                         + source + "\n\nprint(eoq(Decimal(1000), Decimal(10), Decimal(2)))\n"
+                         "print(eoq(Decimal(0), Decimal(10), Decimal(2)))\n", "experiment"),
+                    markdown(rtl("<details><summary>הפלט הצפוי</summary><p>100 ואז 0. הכמות הראשונה היא תוצאה תיאורטית. "
+                                 "לפני כתיבה נבדקים גם אריזות, מינימום, מחיר ותקציב.</p></details>")),
+                ])
+        if index == 1:
+            cells.extend([original_code(by_symbol[symbol]) for symbol in (
+                "test_concurrent_budget_enforcement · המתנה ודחייה", "sanity_checkpoints · בדיקות אחסון")])
+            cells.append(markdown(rtl(paragraph(
+                "שער מעבר: מיגרציות מקומיות וגרסאות מתועדות, ספירות 12/4/2,160/5, RLS והרשאות, "
+                "אינדקסים ובדיקת יועצי אבטחה, ודחיות להזמנות שגויות עם ביטול העסקה. "
+                "בדיקת יועצי האבטחה היא פעולת הקמה מחוץ לקוד, ואינה בדיקה שהאקדמיה מריצה מחדש."))))
+        if index == 2:
+            cells.append(original_code(by_symbol["money"]))
+            cells.append(original_code(by_symbol["test_all_tools_reject_unexpected_top_level_fields"]))
+            cells.append(markdown(rtl(paragraph(
+                "שער מעבר: EOQ=100, סל נפרד 750 מול מאוחד 620, אפס ביקוש ללא EOQ או יום חוסר, כסף בשתי ספרות "
+                "ובדיקות יחידה. בדיקות אינטגרציה רצות רק על מסד ריק ומבודד שהוגדר במפורש. "
+                "הסכמות דוחות קלט נוסף ובהן SQL, מפתח לקוח או שינויי תקציב ותקרה."))))
+        if index == 3:
+            cells.append(markdown("### תור אחד, מתא ההודעה ועד סיום הגרף\n\n" + rtl(paragraph(
+                "הריצי את ההדגמה ובחרי ניגון או מעבר ידני. זהו תור מתוסרט מקומי. הצעד שבו התוצאה מתווספת לשיחה נעשה "
+                "בספריית LangGraph; מוצגת השורה שלנו שקוראת את הודעת התוצאה, יחד עם החיבור לצומת."))))
+            steps = [(name, explanation, f'{ref["file"]}:{ref["focus"]}', raw_ref(ref))
+                     for name, explanation, ref in loop_steps(by_symbol)]
+            cells.append(code(f"#@title הדגמת לולאת הסוכן בתשעה צעדים\ngraph_walkthrough({steps!r})\n", "animation"))
+            cells.append(markdown(rtl("<details><summary>קריאת הצעדים בלי פקדי הניגון</summary><ol>" +
+                                      "".join(f'<li><strong>{escape(name)}</strong> · {escape(explanation)} '
+                                              f'{ltr(location)}</li>' for name, explanation, location, _ in steps) +
+                                      "</ol></details>")))
+            for symbol in ("new_thread_id", "build · תאי מפעיל", "ScriptedModel.invoke",
+                           "test_generated_notebook_and_scripted_graph"):
+                cells.append(original_code(by_symbol[symbol]))
+            cells.append(markdown(rtl(paragraph(
+                "שער מעבר: גרף מפורש עם 30 צעדים, 13 כלים בדיוק, בדיקת גישה לפני תרחיש, שחזור עם אותו מזהה, "
+                "ומחברת מלאה עם פלטים נקיים. בדיקות מקומיות מפעילות מודל מתוסרט; התצפית החיה על שחזור נרשמה בנפרד.")
+                + paragraph("אם הביצוע נעצר אחרי בקשת כתיבה, בודקים את ההזמנות הקיימות ואת השיחה לפני ניסיון חוזר. "
+                            "ייתכן שהתשובה אבדה אחרי שהמסד כבר שמר. מפתח חדש לא מיועד לעקוף התנגשות או תקרה."))))
+        if index == 4:
+            cells.append(markdown(rtl(paragraph(
+                "שער מעבר: חמישה תרחישים חיים עם דיווח כשל והצלחות, ראיות וכלים והשפעה על המסד; "
+                "מעברי טיוטה–שליחה–קבלה, חזרה בטוחה ושיחה ששוחזרה; בדיקות יחידה ואינטגרציה ומחברת נקייה. "
+                "לא נאסף תמליל חי מלא. הנתיבים כאן מסבירים את המימוש הרלוונטי, ולא את רצף הקריאות המלא."))))
+        if index == 5:
+            card = cards["תקציב ונעילה"]
+            cells.extend(activity(
+                "חפשי בפרק 1 את שם פונקציית SQL שבודקת תקציב בזמן כתיבה. הקלידי את שמה בלי שם הסכימה.",
+                None, "inventory_create_draft",
+                "הקריאה מאמתת יתרה תחת נעילה. התחזית ב־Python אינה יכולה לנעול את שורת ההרצה.",
+                card["sources"][1], "איתור פונקציה בקוד"))
+        _, prompt, options, correct, feedback, target = content["exercises"][index]
+        ref = cards[target]["sources"][0]
+        if index == 2:
+            ref = by_symbol["rounded"]
+        cells.extend(activity(prompt, options, options[correct], feedback, ref, "שאלת מרצה"))
+    return {"cells": cells, "metadata": {"colab": {"name": DEST.name},
+            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+            "language_info": {"name": "python"}}, "nbformat": 4, "nbformat_minor": 4}
 
 
 def build_matrix(content):
-    def field(value):
-        return value.replace("|", "&#124;").replace("\n", " ")
+    def row(values):
+        return "| " + " | ".join(value.replace("|", "&#124;").replace("\n", " ") for value in values) + " |"
 
-    rows = ["# מיפוי דרישות המטלה", "", "כל שורה מציינת שיעור, מקור מקורי, מה צריך להסביר ושאלת תרגול. ההסברים והתרגול במחברת בעברית.", "",
-            "| פרק ונושא | דרישה | מקור | הסבר | שאלת תרגול |", "| --- | --- | --- | --- | --- |"]
+    def link(ref):
+        return f'[{ref["symbol"]} · {ref["file"]}:{ref["first"]}–{ref["last"]}]({ref["url"]})'
+
+    rows = ["# מיפוי דרישות המטלה", "",
+            "מיפוי בין דרישות המרצה, הקוד בקומיט המקורי והתאים במחברת הלימוד.", "",
+            "| פרק ונושא | דרישה | מימוש מקורי | הסבר | פעילות או שאלת מרצה |",
+            "| --- | --- | --- | --- | --- |"]
     for card in content["cards"]:
-        links = ", ".join(f'[{ref["file"]}:{ref["first"]}–{ref["last"]}]({ref["url"]})' for ref in card["sources"])
-        rows.append("| " + " | ".join(map(field, [
-            f'{card["chapter"]} · {card["title"]}', card["requirement"], links, card["answer"], card["question"]
-        ])) + " |")
+        rows.append(row([f'{card["chapter"]} · {card["title"]}', card["requirement"],
+                         ", ".join(map(link, card["sources"])), card["answer"], card["question"]]))
+    for name, purpose, relation, _, _ in TABLES:
+        ref = next(ref for ref in content["extra_refs"] if ref["symbol"] == f"inventory.{name}")
+        rows.append(row([f"1 · {name}", "11 טבלאות עסקיות וקשרים", link(ref), purpose + " " + relation,
+                         "איזה שדה מזהה רשומה, ואיזה שדה מקשר אותה לטבלה אחרת?"]))
+    for ref in content["extra_refs"]:
+        if not any(ref["symbol"] == f"inventory.{name}" for name, *_ in TABLES):
+            chapter = 1 if ref["file"].endswith(".sql") or "concurrent" in ref["symbol"] else (
+                2 if ref["file"] in {"inventory_service.py", "tests/test_inventory.py"} else 3)
+            rows.append(row([f'{chapter} · {ref["symbol"]}', "קריאת קוד ובדיקת דרישה", link(ref),
+                             ref["note"] or "הקטע מחבר את הדרישה להסבר השלב או לבדיקות המקוריות.",
+                             "איזו שורה נותנת את ההגנה או מאפשרת את המעבר?"]))
     return "\n".join(rows) + "\n"
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--html", type=Path, help="Export inline page for local browser tests")
     args = parser.parse_args()
     content = load_content()
-    if args.html is not None:
-        args.html.write_text(build_page(content), encoding="utf-8")
-        return
-    outputs = {DEST: json.dumps(build_notebook(content), indent=2, ensure_ascii=False) + "\n",
-               MATRIX: build_matrix(content)}
-    for path, generated in outputs.items():
+    for path, generated in {DEST: json.dumps(build_notebook(content), indent=2, ensure_ascii=False) + "\n",
+                            MATRIX: build_matrix(content)}.items():
         if args.check:
             if path.read_text(encoding="utf-8") != generated:
                 raise SystemExit(f"Out of date: {path.name}")

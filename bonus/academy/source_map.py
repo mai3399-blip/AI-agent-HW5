@@ -23,6 +23,9 @@ FILES = {
     "utilities": "notebook_utilities.py",
     "probe": "tests/notebook_probe.py",
     "pins": "requirements.txt",
+    "checkpointChecks": "sanity_checkpoints.sql",
+    "preflightTests": "tests/test_openai_preflight.py",
+    "notebookTests": "tests/test_notebook.py",
 }
 
 
@@ -33,7 +36,7 @@ def original(path):
     return result.stdout.decode("utf-8-sig")
 
 
-def curriculum(root):
+def curriculum(root, extra_refs=()):
     content = json.loads((root / "academy" / "curriculum.json").read_text(encoding="utf-8-sig"))
     snapshots = {key: original(path).splitlines() for key, path in FILES.items()}
     notes = content.pop("notes")
@@ -59,4 +62,5 @@ def curriculum(root):
         in enumerate(content["cards"])
     ]
     content["loop"] = [(title, body, reference(spec)) for title, body, spec in content["loop"]]
+    content["extra_refs"] = [reference(spec) for spec in extra_refs]
     return content
