@@ -8,11 +8,7 @@ def _p(text):
 
 
 def _rows(headings, rows):
-    def row(values, tag):
-        return "<tr>" + "".join(f'<{tag} dir="auto">{escape(str(value))}</{tag}>' for value in values) + "</tr>"
-    return ('<div style="overflow:auto"><table style="text-align:start"><thead>' +
-            row(headings, "th") + "</thead><tbody>" +
-            "".join(row(values, "td") for values in rows) + "</tbody></table></div>")
+    return tutor_table(headings, rows)
 
 
 def _path(names, active):
@@ -34,15 +30,19 @@ def _selector(label, options, render, *, buttons=False):
             display(HTML(_rtl(f"<h4>{escape(title)}</h4>") + render(value)))
         return
     output = widgets.HTML(value=render(options[0][1]))
-    heading = widgets.HTML(value=_rtl(f"<strong>{escape(label)}</strong>"))
+    heading = widgets.HTML(value=_rtl(tutor_label("בואו נחקור") + tutor_title(label)))
     if buttons:
         controls = []
         for title, value in options:
-            button = widgets.Button(description=title, layout=widgets.Layout(width="auto"))
+            button = widgets.Button(description=title, layout=widgets.Layout(width="auto", height="36px", margin="2px"),
+                                    style={"button_color": "#e6f3f5"})
             def choose(_, selected=value):
                 output.value = render(selected)
+                for control in controls:
+                    control.style.button_color = "#bdece4" if control is _ else "#e6f3f5"
             button.on_click(choose)
             controls.append(button)
+        controls[0].style.button_color = "#bdece4"
         choices = widgets.HBox(controls, layout=widgets.Layout(flex_flow="row wrap"))
     else:
         choices = widgets.Dropdown(options=options, layout=widgets.Layout(width="min(100%, 44rem)"))
@@ -147,11 +147,20 @@ def database_map(tables):
               [(name, name) for name in names], render, buttons=True)
 
 
+def schema_map(schemas):
+    def render(name):
+        title, purpose, example, explanation, filename, snippet = schemas[name]
+        return (_path(list(schemas), {name}) + tutor_panel(tutor_label("שני אזורים · מסד אחד") +
+                tutor_title(title) + _p(purpose) + _p(example)) +
+                _source(filename, snippet) + tutor_panel(_p(explanation), tint="#eaf7f2"))
+    _selector("בחרי אזור כדי לראות מה נשמר בו", [(name, name) for name in schemas], render, buttons=True)
+
+
 def code_lesson(choices):
     def render(index):
         _, filename, snippet, action, syntax, requirement, impact, counterfactual = choices[index]
         return (_source(filename, snippet) + _rtl(_rows(["מה השורה עושה", "איך לקרוא את התחביר"],
-                [(action, syntax)]) + _p("דרישת המטלה · " + requirement) +
+                [(action, syntax)]) + _p("מה זה מבטיח · " + requirement) +
                 _p(("בלי השורה · " if counterfactual else "בדיקת הבנה · ") + impact)))
 
     _selector("בחרי שורה או ביטוי והסבירי בקול לפני שתקראי את הפירוש",

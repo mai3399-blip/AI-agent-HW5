@@ -10,7 +10,7 @@ except ImportError:
 
 
 def _rtl(text):
-    return '<div dir="rtl" lang="he" style="line-height:1.6">' + text + '</div>'
+    return tutor_panel(text)
 
 
 def _code(text, first, highlight):
@@ -28,13 +28,14 @@ def _code(text, first, highlight):
             end = match.end()
         parts.append(escape(line[end:]))
         lines.append(f'<span{style}>{number:>3}  {"".join(parts)}</span>')
-    return '<pre dir="ltr" style="text-align:left;overflow:auto"><code>' + '\n'.join(lines) + '</code></pre>'
+    return f'<pre dir="ltr" style="{tutor_code_style()}"><code>' + '\n'.join(lines) + '</code></pre>'
 
 
 def _feedback(answer, expected, explanation, evidence):
     right = str(answer).strip().casefold() == str(expected).strip().casefold()
     label = "נכון." if right else "כדאי לנסות שוב."
-    return right, _rtl(f"<p><strong>{label}</strong> {escape(explanation)}</p>") + evidence
+    return right, tutor_panel(f"<p><strong>{label}</strong> {escape(explanation)}</p>",
+                              tint="#e4f6ed" if right else "#fff4dd") + evidence
 
 
 def question(prompt, choices, expected, explanation, source):
@@ -48,7 +49,7 @@ def question(prompt, choices, expected, explanation, source):
         return
     answer = (widgets.Dropdown(options=[("בחרי תשובה", ""), *((value, value) for value in choices)])
               if choices is not None else widgets.Text(placeholder="כתבי תשובה קצרה"))
-    check = widgets.Button(description="בדיקה", button_style="info")
+    check = widgets.Button(description="בדיקה", style={"button_color": "#bdece4"})
     reveal = widgets.Button(description="הצגת תשובה")
     result = widgets.HTML()
 

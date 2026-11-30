@@ -12,9 +12,11 @@ DEST = ROOT / "inventory_agent_academy.ipynb"
 MATRIX = ROOT / "learning_objectives.md"
 LESSON = runpy.run_path(str(ROOT / "academy" / "seminar.py"))
 INTERACTIVE = runpy.run_path(str(ROOT / "academy" / "interactive_content.py"))
+VISUAL = runpy.run_path(str(ROOT / "academy" / "visual.py"))
 TABLES = LESSON["TABLES"]
 EXTRA_REFS = [
     ("sql", "inventory · הסכימה העסקית", 1, 1, 1),
+    ("cp", "inventory_checkpoints · יצירת סכימה", 3, 6, 3),
     *[("sql", f"inventory.{name}", first, last, first) for name, _, _, first, last in TABLES],
     ("sql", "inventory.reset_demo · טווח האיפוס", 89, 107, 99),
     ("sql", "inventory.reset_demo · ספקים ומוצרים", 109, 126, 114),
@@ -58,12 +60,17 @@ def markdown(source, **metadata):
 
 
 def code(source, tag):
-    return {"cell_type": "code", "metadata": {"tags": [tag]}, "source": source.splitlines(keepends=True),
+    lines = source.splitlines(keepends=True)
+    if not lines[0].startswith("#@title "):
+        raise ValueError("An educational cell needs a visible form title")
+    lines[0] = lines[0].rstrip("\r\n") + ' { display-mode: "form" }\n'
+    return {"cell_type": "code", "metadata": {"tags": [tag], "cellView": "form",
+            "jupyter": {"source_hidden": True}}, "source": lines,
             "outputs": [], "execution_count": None}
 
 
 def rtl(text):
-    return f'<div dir="rtl" lang="he" style="line-height:1.65">\n{text}\n</div>'
+    return VISUAL["tutor_panel"]("\n" + text + "\n")
 
 
 def paragraph(text):
@@ -75,20 +82,23 @@ def ltr(value):
 
 
 def table(headings, rows):
-    header = "".join(f'<th scope="col">{heading}</th>' for heading in headings)
-    body = "".join("<tr>" + "".join(f"<td>{value}</td>" for value in row) + "</tr>" for row in rows)
-    return f'<table style="text-align:start"><thead><tr>{header}</tr></thead><tbody>{body}</tbody></table>'
+    return VISUAL["tutor_table"](headings, rows, raw=True)
 
 
 def syllabus():
     items = "".join(f'<li><a href="#academy-{number}">{escape(title)}</a></li>'
                     for number, (title, _) in enumerate(LESSON["CHAPTER_INTROS"]))
-    return markdown("# האקדמיה לסוכן המלאי\n\n" + rtl(
-        "<p>אפשר לקרוא מההתחלה בלי להריץ דבר. כשתגיעי לתרגיל, הריצי קודם את תא הכנת הפעילויות ואז את תא התרגיל. "
-        "כל קטע מהמטלה מסומן במיקום המקורי ומופיע לקריאה. תאי ההדגמה נפרדים ואינם מתחברים למודל או למסד.</p>"
-        "<h2>תוכן עניינים</h2><ol start=\"0\">" + items + "</ol>"
-        "<p>קטעי המקור מהקומיט " + ltr("72198544941cfc6befe877170e667f71c4712556")
-        + ". לחיצה על קישור מקור פותחת את GitHub רק אם בוחרים לצאת מהמחברת.</p>"))
+    hero = rtl(VISUAL["tutor_label"]("מעבדת קוד · סוכן המלאי") +
+               VISUAL["tutor_title"]("מה אנחנו בונים?", 1) +
+               paragraph("מישהי מבקשת לחדש מלאי נייר, אבל הספק הקבוע מאחר. נבדוק מה הסוכן יודע, "
+                         "איזה כלי הוא בוחר ואיך הקוד שומר שההזמנה תישאר בגבולות התקציב.") +
+               '<div style="background:#e5f5ef;border-radius:12px;padding:12px 16px">'
+               '<strong>מתחילות כאן</strong><br>ב־Colab בחרי <bdi dir="ltr">Runtime → Run all</bdi> פעם אחת. '
+               'כשהפעילויות מופיעות, חזרי לכאן ובחרי פרק. אפשר גם להפעיל רק את תא האתחול ואת הפעילות שמעניינת אותך.'
+               '</div><p>קטעים עם שם קובץ ומספרי שורות הם הקוד המקורי. תאי הפעילויות נפתחים במצב תצוגה. '
+               'אפשר לקרוא את ההסברים גם בלי להריץ דבר.</p>')
+    return markdown(hero + "\n\n" + rtl(
+        VISUAL["tutor_title"]("מסלול הלימוד", 2) + '<ol start="0">' + items + "</ol>"))
 
 
 def highlight(text):
@@ -157,7 +167,7 @@ def original_code(ref):
         style = ' style="background:#fff2ca;font-weight:bold"' if offset == focus else ""
         lines.append(f'<span{style}><span style="color:#566779" aria-hidden="true">{offset:>3}  </span>'
                      f'<span data-original-line="{offset}">{highlight(line)}</span></span>')
-    block = '<pre dir="ltr" style="text-align:left;overflow:auto;background:#f5f7fb;border:1px solid #d9e3ee;padding:.85rem"><code>'
+    block = f'<pre dir="ltr" style="{VISUAL["tutor_code_style"]()}"><code>'
     location = f'<div dir="ltr"><strong>{escape(ref["symbol"])}</strong> · <a href="{escape(ref["url"])}">'
     location += f'{escape(ref["file"])}:{first}–{ref["last"]}</a></div>'
     return markdown(location + block + "\n".join(lines) + "</code></pre>",
@@ -218,7 +228,11 @@ def chapter_zero(content):
 
 
 def chapter_one(by_symbol):
-    yield markdown(rtl(table(["מושג", "מה הוא אומר כאן"], [
+    yield markdown(rtl(VISUAL["tutor_title"]("איך מסד הנתונים בנוי?") +
+        paragraph("Schema היא דרך לחלק מסד נתונים לאזורים. אצלנו אזור אחד מכיל את המלאי, הספקים וההזמנות, "
+                  "ואזור שני שומר את מצב השיחות של הסוכן. כך אפשר לאפס את נתוני המחסן בלי למחוק שיחה שנשמרה.") +
+        '<details><summary>מושגים שישמשו אותנו בקריאת SQL</summary>' +
+        table(["מושג", "מה הוא אומר כאן"], [
         ("סכימה וטבלה", "סכימה מקבצת אובייקטים במסד; טבלה מקבצת רשומות מסוג אחד."),
         ("מיגרציה", "קובץ SQL שנבדק ומוחל פעם אחת כמבנה או שינוי מתועד."),
         ("מפתח ראשי וזר", "ראשי מזהה רשומה. זר מפנה לרשומה בטבלה קשורה, למשל להצעת ספק–מוצר."),
@@ -226,7 +240,24 @@ def chapter_one(by_symbol):
         ("Fixtures", "נתוני פתיחה קבועים שמאפשרים לקבל שוב את אותו תרחיש."),
         ("RLS והרשאות", "הרשאה קובעת אם תפקיד יכול להשתמש באובייקט. RLS מגביל גישה ברמת שורה."),
         ("RPC", "בקשת שירות לפונקציית מסד בעלת שם וקלט מוגדר."),
-    ])))
+    ]) + "</details>"))
+    business = by_symbol["inventory · הסכימה העסקית"]
+    saved = by_symbol["inventory_checkpoints · יצירת סכימה"]
+    schemas = {
+        "inventory": (
+            "האזור העסקי", "מכיל מוצרים, הצעות, מלאי, הזמנות והחלטות.",
+            "כשהסוכן בודק נייר, כלי Python קורא תמונת מצב מהטבלאות באזור הזה. "
+            "איפוס תרחיש מחליף נתוני הדגמה עסקיים בלבד.",
+            "CREATE SCHEMA יוצרת את האזור. אחר כך CREATE TABLE עם הקידומת inventory מכניסה טבלה לאותו אזור.",
+            location(business), raw_ref(business)),
+        "inventory_checkpoints": (
+            "האזור ששומר שיחות", "מכיל גרסאות מבנה, נקודות שמירה ונתונים שנדרשים לשחזור.",
+            "אחרי אתחול Colab, אותו מזהה שיחה מאפשר לטעון את ההודעות. "
+            "השמירה הזאת לא יוצרת הזמנה ולא מחליפה את מפתח ההזמנה שמונע כפילות.",
+            "המיגרציה יוצרת סכימה נפרדת. החיבור של הסוכן בוחר בה לפני ששומר ה־Postgres קורא או כותב.",
+            location(saved), raw_ref(saved)),
+    }
+    yield interaction("בחרי אזור במסד הנתונים", "schema-map", "schema_map", schemas)
     yield original_code(by_symbol["inventory · הסכימה העסקית"])
     relations = {}
     for name, purpose, relation, _, _ in TABLES:
@@ -260,7 +291,6 @@ def chapter_one(by_symbol):
 def lesson_card(card, index, *, show_question=True):
     title = card["title"]
     yield markdown(f'### <span dir="auto">{escape(title)}</span>\n\n' + rtl(
-        paragraph("דרישת המטלה · " + card["requirement"]) +
         paragraph(card["body"]) + paragraph(card["calls"])),
         lesson=card["id"], chapter=index)
     for ref in card["sources"]:
@@ -307,12 +337,16 @@ def build_notebook(content=None):
     cards = {card["title"]: card for card in content["cards"]}
     cells = [syllabus()]
     for index, (title, intro) in enumerate(LESSON["CHAPTER_INTROS"]):
-        cells.append(markdown(f'<a id="academy-{index}"></a>\n\n## {index} · {title}\n\n' + rtl(paragraph(intro)),
+        cells.append(markdown(f'<a id="academy-{index}"></a>\n\n## {index} · {title}\n\n' +
+                              rtl(VISUAL["tutor_label"](["היכרות", "מסד נתונים", "כלים", "תור אחד",
+                                                        "תצפיות", "חזרה"][index]) + paragraph(intro)),
                               chapter_heading=index))
         if index == 0:
             cells.extend(chapter_zero(content))
-            setup = "\n\n".join((ROOT / "academy" / filename).read_text(encoding="utf-8-sig")
-                                for filename in ("activities.py", "explore.py"))
+            setup = "#@title פתיחת הפעילויות\n" + "\n\n".join(
+                (ROOT / "academy" / filename).read_text(encoding="utf-8-sig")
+                for filename in ("visual.py", "activities.py", "explore.py"))
+            setup += '\n\ndisplay(HTML(tutor_panel(tutor_label("הפעילויות מוכנות") + _p("אפשר להמשיך לקרוא ולבחור פעילות."))))\n'
             cells.append(code(setup, "setup"))
             components = {
                 name: (*fields[:-1], location(by_symbol[fields[-1]]), raw_ref(by_symbol[fields[-1]]))
@@ -483,7 +517,7 @@ def build_notebook(content=None):
         ref = cards[target]["sources"][0]
         if index == 2:
             ref = by_symbol["rounded"]
-        cells.extend(activity(prompt, options, options[correct], feedback, ref, "שאלת מרצה"))
+        cells.extend(activity(prompt, options, options[correct], feedback, ref, "בואו נבדוק שהבנו"))
     return {"cells": cells, "metadata": {"colab": {"name": DEST.name},
             "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
             "language_info": {"name": "python"}}, "nbformat": 4, "nbformat_minor": 4}
@@ -518,6 +552,11 @@ def build_matrix(content):
         rows.append(row([f"1 · {name}", "11 טבלאות עסקיות וקשרים", link(ref), purpose + " " + relation,
                          "מפת קשרים לחיצה · איזה שדה מזהה רשומה, ואיזה שדה מקשר לטבלה אחרת?"]))
     rows.extend([
+        row(["1 · שני אזורים במסד נתונים", "הפרדת מידע עסקי משמירת שיחות",
+             " ; ".join(link(ref) for ref in content["extra_refs"] if ref["symbol"] in
+                        {"inventory · הסכימה העסקית", "inventory_checkpoints · יצירת סכימה"}),
+             "איפוס הנתונים העסקיים יכול לשמר את נקודות השמירה של השיחה.",
+             "בחרי כל סכימה והשווי איזה מידע נשמר בה ומה משתמש בו."]),
         row(["0 · בחירת רכיב והעברת בקשה", "Goal · החלטת מודל וכלים",
              link(next(ref for ref in content["extra_refs"] if ref["symbol"] == "build_graph · מעבר לפי קריאת כלי")),
              "הצומת מנתב לפי קיום קריאת כלי.", "מפת רכיבים והנפשת בקשת מלאי"]),

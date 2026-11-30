@@ -82,12 +82,16 @@ class AcademyTests(unittest.TestCase):
         self.assertEqual(chapters, list(range(6)))
         all_source = "\n".join("".join(cell["source"]) for cell in self.book["cells"])
         self.assertNotRegex(all_source, r"<iframe|<script|srcdoc|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|sb_secret_[\w-]{12,}|postgres(?:ql)?://\S+@|PRIVATE KEY")
+        self.assertNotRegex(all_source, r"שאלת מרצה|המרצה ביקש|המרצה דרש|מה המרצה מצפה שנדע")
         self.assertGreaterEqual(all_source.count('dir="rtl"'), 50)
         self.assertGreaterEqual(all_source.count('dir="ltr"'), 50)
         for cell in self.book["cells"]:
             if cell["cell_type"] == "code":
                 self.assertEqual(cell["outputs"], [])
                 self.assertIsNone(cell["execution_count"])
+                self.assertEqual(cell["metadata"]["cellView"], "form")
+                self.assertTrue(cell["metadata"]["jupyter"]["source_hidden"])
+                self.assertIn('{ display-mode: "form" }', cell["source"][0])
 
     def test_executable_cells_only_import_local_display_and_maths(self):
         allowed = {"html", "IPython.display", "ipywidgets", "decimal", "datetime", "re"}
@@ -262,6 +266,15 @@ class AcademyTests(unittest.TestCase):
             self.assertIn("ראשי", panel.value)
             self.assertIn(f"inventory.{button.description}", panel.value)
         self.assertIn("demo_state", panel.value)
+        source, = self.interactive_cells("schema-map")
+        exec(source, scope)
+        _, buttons, panel = output[-1].children
+        self.assertEqual([button.description for button in buttons.children],
+                         ["inventory", "inventory_checkpoints"])
+        self.assertIn("האזור העסקי", panel.value)
+        buttons.children[1].click()
+        self.assertIn("האזור ששומר שיחות", panel.value)
+        self.assertIn("02_inventory_checkpoints.sql:3", panel.value)
 
     def test_every_tool_and_scenario_has_working_steps(self):
         scope, output = self.code_namespace()
@@ -297,7 +310,7 @@ class AcademyTests(unittest.TestCase):
             if hasattr(control, "options"):
                 for _, option in control.options:
                     control.value = option
-                    self.assertIn("דרישת המטלה", panel.value)
+                    self.assertIn("מה זה מבטיח", panel.value)
             else:
                 self.assertEqual(len(control.children), 6)
                 control.children[3].click()
