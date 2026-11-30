@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent
 DEST = ROOT / "inventory_agent_academy.ipynb"
 MATRIX = ROOT / "learning_objectives.md"
 LESSON = runpy.run_path(str(ROOT / "academy" / "seminar.py"))
+INTERACTIVE = runpy.run_path(str(ROOT / "academy" / "interactive_content.py"))
 TABLES = LESSON["TABLES"]
 EXTRA_REFS = [
     ("sql", "inventory · הסכימה העסקית", 1, 1, 1),
@@ -109,6 +110,46 @@ def raw_ref(ref):
     return "\n".join(ref["lines"][start:start + count]), ref["first"], ref["focus"]
 
 
+def location(ref):
+    return f'{ref["file"]}:{ref["focus"]} · {ref["symbol"]}'
+
+
+def interaction(title, tag, function, *arguments):
+    return code(f"#@title {title}\n{function}({', '.join(map(repr, arguments))})\n", tag)
+
+
+def local_lab(title, kind, fields, facts, explanation, ref):
+    return interaction(title, "local-lab", "local_experiment", kind, fields, facts,
+                       explanation, location(ref), raw_ref(ref))
+
+
+def data_with_messages(fixtures):
+    scope = {"disruption": ["paper"], "anomaly": ["PEN-BLU"],
+             "consolidation": ["PEN-BLU", "notebooks", "markers"], "budget": ["toner", "chairs"],
+             "injection": ["paper"]}
+    active = {**scope, "budget": [product["sku"] for product in fixtures["products"]]}
+    return {**fixtures, "active_skus": active, "messages": [
+        {**message, "skus": scope[message["scenario"]], "he": INTERACTIVE["MESSAGE_HELP"][message["scenario"]]}
+        for message in fixtures["messages"]
+    ]}
+
+
+def traced_study(card):
+    entries = []
+    for ref in card["sources"]:
+        snippet = raw_ref(ref)
+        focus = snippet[0].split("\n")[ref["focus"] - ref["first"]].strip()
+        annotations = INTERACTIVE.get("LINE_TUTOR", {}).get((ref["file"], ref["focus"]))
+        has_counterfactual = annotations is not None
+        if not has_counterfactual:
+            annotations = (ref["note"] or card["body"], f'השורה "{focus}" שייכת ל־{ref["symbol"]}. {card["calls"]}',
+                           card["answer"])
+        action, syntax, impact = annotations
+        entries.append((f'{ref["focus"]} · {ref["symbol"]}', location(ref), snippet, action,
+                        syntax, card["requirement"], impact, has_counterfactual))
+    return interaction("קריאת קוד מודרכת", "guided-code", "code_lesson", entries)
+
+
 def original_code(ref):
     text, first, focus = raw_ref(ref)
     lines = []
@@ -147,7 +188,8 @@ def chapter_zero(content):
         ("Supabase", "השירות שמארח את PostgreSQL ומאפשר לפנות לפונקציות מוגדרות מראש."),
     ]
     yield markdown("### מי עושה מה?\n\n" + rtl(
-        table(["רכיב", "התפקיד שלו"], [(ltr(name), description) for name, description in roles]) +
+        "<details><summary>מפת תפקידים לקריאה מהירה</summary>" +
+        table(["רכיב", "התפקיד שלו"], [(ltr(name), description) for name, description in roles]) + "</details>" +
         paragraph("מודל טוב בקריאת טקסט כמו הודעת איחור. חישוב מחיר צריך להיות ניתן לבדיקה, ולכן הוא מתבצע בקוד. "
                   "גם מודל שבחר ספק מוצלח אינו יכול להבטיח שהיתרה נשארה פנויה. המסד בודק את היתרה בזמן כתיבה.") +
         paragraph("הכלים הם כמו פעולות בתפריט: אפשר לבקש תמונת מלאי או ליצור טיוטה עם שדות מוגדרים. "
@@ -162,10 +204,12 @@ def chapter_zero(content):
         ("עטים", ltr(pens["sku"]) + f' · {pens["event"]["quantity"]} קופסאות ביום החריג'),
         ("אפשרויות נייר", "North: 5 דולר, בדרך כלל יומיים. West: 5.60 דולר, שלושה ימים. North מדווח על 21 ימי אספקה בתרחיש האיחור."),
     ]
-    yield markdown("### אילו נתונים יש במטלה?\n\n" + rtl(table(["נתון", "מה יש בדוגמה"], rows)))
-    yield markdown("### מפת 11 הטבלאות העסקיות\n\n" + rtl(
+    yield markdown("### אילו נתונים יש במטלה?\n\n" + rtl(
+        paragraph("12 מוצרים וארבעה ספקים בחנות אחת. לכל מוצר 180 ימי מכירות. תקציב ההרצה משותף לכולם.") +
+        "<details><summary>נתוני פתיחה לקריאה</summary>" + table(["נתון", "מה יש בדוגמה"], rows) + "</details>"))
+    yield markdown(rtl("<details><summary>מפת 11 הטבלאות העסקיות</summary>" +
         table(["שם", "מה נשמר", "איך זה מתחבר"],
-              [(ltr(name), escape(purpose), escape(relation)) for name, purpose, relation, _, _ in TABLES])))
+              [(ltr(name), escape(purpose), escape(relation)) for name, purpose, relation, _, _ in TABLES]) + "</details>"))
     yield markdown("### ארבעה שלבים, לפי סדר\n\n" + rtl(table(
         ["שלב", "מה בונים"], [(str(i), paragraph(text)) for i, text in enumerate([
             "מסד עם נתוני פתיחה והגנות על הזמנות.", "כלי Python ובדיקות שאפשר להריץ בלי מודל.",
@@ -184,6 +228,14 @@ def chapter_one(by_symbol):
         ("RPC", "בקשת שירות לפונקציית מסד בעלת שם וקלט מוגדר."),
     ])))
     yield original_code(by_symbol["inventory · הסכימה העסקית"])
+    relations = {}
+    for name, purpose, relation, _, _ in TABLES:
+        keys, related, example = INTERACTIVE["DB_KEYS"][name]
+        ref = by_symbol[f"inventory.{name}"]
+        relations[name] = (purpose, relation, keys, example, related, location(ref), raw_ref(ref))
+    yield markdown(rtl(paragraph("פתחי את מפת הקשרים ובחרי טבלה. הטבלאות המודגשות הן אלה שמפנות אליה או שהיא מפנה אליהן. "
+                                 "מפת הטבלאות בפרק 0 והקטעים הבאים משמשים גם ללא פקדים.")))
+    yield interaction("תרשים קשרים בין טבלאות", "database-map", "database_map", relations)
     for name, purpose, _, _, _ in TABLES:
         yield markdown(f"### {name}\n\n" + rtl(paragraph(purpose)))
         ref = by_symbol[f"inventory.{name}"]
@@ -191,9 +243,15 @@ def chapter_one(by_symbol):
         yield markdown(rtl(table(["קוד", "משמעות"],
                                  [(ltr(line), escape(note)) for line, note in LESSON["TABLE_NOTES"][name]])))
         if name == "products":
+            choices = [(term, location({**ref, "focus": line}), raw_ref({**ref, "focus": line}),
+                        action, syntax, "טבלת מוצרים, שדות חובה וערכי ביקוש ותקרה חוקיים", impact, True)
+                       for term, line, action, syntax, impact in INTERACTIVE["PRODUCT_EXPRESSIONS"]]
+            yield interaction("לחצי על הביטויים בטבלת המוצרים", "guided-code", "code_lesson", choices)
             yield markdown(rtl(table(["מוצר", "יחידה", "ביקוש פתיחה", "תקרה"],
                                      [(ltr(p["sku"]), ltr(p["unit"]), str(p["daily"]), str(p["cap"]))
                                       for p in by_symbol["products"][:2]])))
+            yield local_lab("נסי להזין ביקוש שלילי", "demand", [("ביקוש יומי", 20, -100, 1000)], (),
+                            "בודקים מקומית רק את תנאי הביקוש. SQL מוצג לקריאה.", {**ref, "focus": 12})
             yield from activity("באיזו שורה נמנע ערך ביקוש יומי שלילי? הקלידי את מספר השורה.",
                                 None, "12", "CHECK בודק שערך daily_units אינו קטן מאפס.",
                                 {**ref, "focus": 12}, "מציאת שורת SQL")
@@ -212,6 +270,12 @@ def lesson_card(card, index, *, show_question=True):
             yield note
     if title in LESSON["TOOL_STEPS"]:
         yield markdown(rtl(paragraph(LESSON["TOOL_STEPS"][title])))
+        ref = card["sources"][0]
+        yield interaction("עקבי אחר הקלט והפלט של " + title, "tool-study", "tool_lesson", title,
+                          card["body"], LESSON["TOOL_STEPS"][title], card["question"], card["answer"],
+                          location(ref), raw_ref(ref))
+    elif index in (1, 2, 3, 5):
+        yield traced_study(card)
     if show_question:
         yield markdown(rtl("<details><summary>נסי להסביר · " + escape(card["question"]) +
                            "</summary>" + paragraph(card["answer"]) + "</details>"))
@@ -247,7 +311,23 @@ def build_notebook(content=None):
                               chapter_heading=index))
         if index == 0:
             cells.extend(chapter_zero(content))
-            cells.append(code((ROOT / "academy" / "activities.py").read_text(encoding="utf-8-sig"), "setup"))
+            setup = "\n\n".join((ROOT / "academy" / filename).read_text(encoding="utf-8-sig")
+                                for filename in ("activities.py", "explore.py"))
+            cells.append(code(setup, "setup"))
+            components = {
+                name: (*fields[:-1], location(by_symbol[fields[-1]]), raw_ref(by_symbol[fields[-1]]))
+                for name, fields in INTERACTIVE["ARCHITECTURE"].items()
+            }
+            cells.extend([
+                markdown(rtl(paragraph("נסי לעקוב אחרי שאלה פשוטה: כמה נייר נשאר? לחצי על רכיב כדי לראות מי מטפל בכל חלק, "
+                                       "ואז נגני את ארבעת הצעדים. התפקידים ונתוני הדוגמה מופיעים גם בתאים שלמעלה."))),
+                interaction("לחצי על רכיבי הסוכן ועקבי אחר בקשה", "architecture", "architecture",
+                            components, INTERACTIVE["JOURNEY"]),
+                markdown(rtl(paragraph("בחרי מוצר וספק. נסי להשאיר את הנייר ולבחור North, ואז עברי לעטים ובחרי "
+                                       "חלון של 30 ימים כדי לראות את הרשומה החריגה."))),
+                interaction("חקרי את נתוני הדוגמה", "data-explorer", "data_explorer",
+                            data_with_messages(content["fixtures"])),
+            ])
             cells.extend(activity(
                 "התאימי אחריות לרכיב. מי יכול לדחות כתיבה גם אם המודל החליט להזמין?",
                 ["מודל השפה", "PostgreSQL", "הודעת הספק"], "PostgreSQL",
@@ -266,6 +346,29 @@ def build_notebook(content=None):
                 name, path, purpose = LESSON["SCENARIO_PATHS"][pos]
                 cells.append(markdown(rtl(paragraph("נתיב כלים רלוונטי · " + name) +
                                           ltr(path) + paragraph(purpose))))
+            if index == 4 and pos < len(INTERACTIVE["SCENARIO_STEPS"]):
+                initial, request, observed, checks = INTERACTIVE["SCENARIO_STEPS"][pos]
+                _, path, purpose = LESSON["SCENARIO_PATHS"][pos]
+                steps = [
+                    ("1 · מצב ובקשת משתמשת", initial + " " + request, []),
+                    ("2 · חזי את ההחלטה", "איזה כלי כדאי לקרוא קודם ומה אמור להשתנות? עצרי לפני הצעד הבא.", []),
+                    ("3 · כלים וקוד", "מפת כלים רלוונטיים, לא תמליל: " + path + ". " + purpose,
+                     [(location(ref), raw_ref(ref)) for ref in card["sources"][:2]]),
+                    ("4 · מה נצפה ב־Colab", observed, []),
+                    ("5 · אימות ומגבלות", checks,
+                     [(location(ref), raw_ref(ref)) for ref in card["sources"][2:]]),
+                ]
+                cells.append(markdown(f'### סיור מודרך · {escape(name)}\n\n' +
+                                      rtl(paragraph("התחילי במצב הפתיחה ובבקשה. נסי לחזות מה יקרה לפני פתיחת התצפית."))))
+                cells.append(interaction("צעדי התרחיש · " + name, "scenario-study", "scenario_lesson", name, steps))
+                if pos == 0:
+                    paper = next(item for item in content["fixtures"]["products"] if item["sku"] == "paper")
+                    cells.append(local_lab("שני את זמן האספקה", "delivery", [("ימים עד הגעה", 21, 1, 40)],
+                                           (content["fixtures"]["day"], content["fixtures"]["deadline"],
+                                            paper["stock"], paper["daily"]),
+                                           "בודקים כיסוי גס של מלאי פתיחה בהנחת קצב קבוע וללא משלוחים אחרים. "
+                                           "התכנון המקורי משקלל תחזית וקבלות.",
+                                           card["sources"][1]))
             cells.extend(lesson_card(card, index))
             if card["title"] == "טבלאות, קשרים ונתוני הפתיחה":
                 for symbol in ("inventory.reset_demo · טווח האיפוס", "inventory.reset_demo · ספקים ומוצרים",
@@ -289,12 +392,30 @@ def build_notebook(content=None):
                     "תידחה בגלל התקרה המצטברת",
                     "המסד סוכם יחידות לפי הרצה ומוצר, בלי לסנן לפי ספק. 1,400 גדול מ־1,200.",
                     card["sources"][1], "חיזוי דחיית טיוטה"))
+                fixtures = content["fixtures"]
+                cap = next(p["cap"] for p in fixtures["products"] if p["sku"] == "paper")
+                offer = next(o for o in fixtures["offers"] if (o["sku"], o["supplier"]) == ("paper", "north"))
+                cells.extend([
+                    local_lab("נסי כמויות לטיוטת נייר", "order",
+                              [("כמות חדשה", 700, 1, 10000), ("כבר שמור בהרצה", 700, 0, cap)],
+                              (cap, offer["moq"], offer["pack"]), "בדיקה מצומצמת של שלושה תנאים על הצעת North.",
+                              card["sources"][1]),
+                    local_lab("איזו טיוטה נכנסת לתקציב?", "budget",
+                              [("סכום הזמנה ראשונה", 11430, 0, 30000), ("סכום הזמנה שנייה", 8580, 0, 30000)],
+                              (fixtures["budget"],),
+                              "מניחים שהראשונה תפסה את הנעילה קודם. אם היא חוקית היא שומרת את סכומה, ואז השנייה נבחנת מול היתרה.",
+                              card["sources"][2]),
+                ])
             if card["title"] == "טיוטה, שליחה, קבלה וניסיון חוזר":
                 cells.extend(activity(
                     "אותו מפתח הגיע שוב עם ספק זהה ושורות זהות. מה תחזיר פונקציית הטיוטה?",
                     ["את ההזמנה הקיימת", "טיוטה חדשה", "הודעת חריגה מהתקציב"], "את ההזמנה הקיימת",
                     "המסד מוצא את המפתח בהרצה, משווה תוכן ומחזיר רשומה לפני שמירת סכום נוסף.",
                     card["sources"][0], "קריאת תנאי ניסיון חוזר"))
+                cells.append(local_lab("נסי לשלוח טיוטה זהה ואז לשנות כמות", "repeat",
+                                       [("כמות בניסיון החוזר", 180, 1, 1200)], (180,),
+                                       "מניחים אותו מזהה הרצה, ספק ומפתח בקשה. רק הכמות בניסיון השני ניתנת לשינוי.",
+                                       card["sources"][0]))
             if card["title"] == "calculate_eoq":
                 ref = by_symbol["eoq"]
                 source = raw_ref(ref)[0]
@@ -307,6 +428,12 @@ def build_notebook(content=None):
                     markdown(rtl("<details><summary>הפלט הצפוי</summary><p>100 ואז 0. הכמות הראשונה היא תוצאה תיאורטית. "
                                  "לפני כתיבה נבדקים גם אריזות, מינימום, מחיר ותקציב.</p></details>")),
                 ])
+            if card["title"] == "estimate_demand":
+                pens = next(p for p in content["fixtures"]["products"] if p["sku"] == "PEN-BLU")
+                ref = card["sources"][1]
+                cells.append(interaction("נסי קלט שונה לאומדן ביקוש", "demand-preview", "demand_preview",
+                                         pens["total90"], pens["event"]["quantity"], pens["event"]["date"],
+                                         location(ref), raw_ref(ref)))
         if index == 1:
             cells.extend([original_code(by_symbol[symbol]) for symbol in (
                 "test_concurrent_budget_enforcement · המתנה ודחייה", "sanity_checkpoints · בדיקות אחסון")])
@@ -325,12 +452,12 @@ def build_notebook(content=None):
             cells.append(markdown("### תור אחד, מתא ההודעה ועד סיום הגרף\n\n" + rtl(paragraph(
                 "הריצי את ההדגמה ובחרי ניגון או מעבר ידני. זהו תור מתוסרט מקומי. הצעד שבו התוצאה מתווספת לשיחה נעשה "
                 "בספריית LangGraph; מוצגת השורה שלנו שקוראת את הודעת התוצאה, יחד עם החיבור לצומת."))))
-            steps = [(name, explanation, f'{ref["file"]}:{ref["focus"]}', raw_ref(ref))
-                     for name, explanation, ref in loop_steps(by_symbol)]
-            cells.append(code(f"#@title הדגמת לולאת הסוכן בתשעה צעדים\ngraph_walkthrough({steps!r})\n", "animation"))
+            steps = [(name, explanation, location(ref), raw_ref(ref), *state)
+                     for (name, explanation, ref), state in zip(loop_steps(by_symbol), INTERACTIVE["TRACE_STATES"])]
+            cells.append(interaction("הדגמת לולאת הסוכן בתשעה צעדים", "animation", "trace_lesson", steps))
             cells.append(markdown(rtl("<details><summary>קריאת הצעדים בלי פקדי הניגון</summary><ol>" +
                                       "".join(f'<li><strong>{escape(name)}</strong> · {escape(explanation)} '
-                                              f'{ltr(location)}</li>' for name, explanation, location, _ in steps) +
+                                              f'{ltr(where)}</li>' for name, explanation, where, *_ in steps) +
                                       "</ol></details>")))
             for symbol in ("new_thread_id", "build · תאי מפעיל", "ScriptedModel.invoke",
                            "test_generated_notebook_and_scripted_graph"):
@@ -374,12 +501,32 @@ def build_matrix(content):
             "| פרק ונושא | דרישה | מימוש מקורי | הסבר | פעילות או שאלת מרצה |",
             "| --- | --- | --- | --- | --- |"]
     for card in content["cards"]:
-        rows.append(row([f'{card["chapter"]} · {card["title"]}', card["requirement"],
-                         ", ".join(map(link, card["sources"])), card["answer"], card["question"]]))
+        chapter = card["chapter"]
+        if card["title"] in LESSON["TOOL_STEPS"]:
+            activity_name = "תצוגת קלט ופלט וקוד של הכלי"
+        elif chapter == 4:
+            activity_name = "צעדי תרחיש והשוואה בין תחזית לתצפית"
+        elif chapter in (1, 2, 3, 5):
+            activity_name = "בחירת שורה והסבר מודרך"
+        else:
+            activity_name = "מפת רכיבים ועיון בנתוני פתיחה"
+        rows.append(row([f'{chapter} · {card["title"]}', card["requirement"],
+                         ", ".join(map(link, card["sources"])), card["answer"],
+                         activity_name + " · " + card["question"]]))
     for name, purpose, relation, _, _ in TABLES:
         ref = next(ref for ref in content["extra_refs"] if ref["symbol"] == f"inventory.{name}")
         rows.append(row([f"1 · {name}", "11 טבלאות עסקיות וקשרים", link(ref), purpose + " " + relation,
-                         "איזה שדה מזהה רשומה, ואיזה שדה מקשר אותה לטבלה אחרת?"]))
+                         "מפת קשרים לחיצה · איזה שדה מזהה רשומה, ואיזה שדה מקשר לטבלה אחרת?"]))
+    rows.extend([
+        row(["0 · בחירת רכיב והעברת בקשה", "Goal · החלטת מודל וכלים",
+             link(next(ref for ref in content["extra_refs"] if ref["symbol"] == "build_graph · מעבר לפי קריאת כלי")),
+             "הצומת מנתב לפי קיום קריאת כלי.", "מפת רכיבים והנפשת בקשת מלאי"]),
+        row(["1 · ניסויי קלט מקומיים", "תנאי קלט, תקרה, תקציב ובקשות חוזרות",
+             " ; ".join(link(ref) for card in content["cards"] if card["chapter"] == 1 and
+                        card["title"].startswith(("הגנת טיוטה", "טיוטה,")) for ref in card["sources"][:3]),
+             "האילוצים בודקים קלט ומצב שנשמר; הערכים בניסוי מקומיים.",
+             "שינוי ביקוש, כמויות, יתרה וכמות בניסיון חוזר"]),
+    ])
     for ref in content["extra_refs"]:
         if not any(ref["symbol"] == f"inventory.{name}" for name, *_ in TABLES):
             chapter = 1 if ref["file"].endswith(".sql") or "concurrent" in ref["symbol"] else (

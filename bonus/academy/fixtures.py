@@ -44,7 +44,8 @@ def fixture_snapshot(sql: str) -> dict:
         products.append({"sku": sku, "name": name, "unit": unit, "daily": daily, "cap": int(cap),
                          "stock": stock_factor * daily, "safety": safety_factor * daily,
                          "count": len(sales), "total90": sum(sale["quantity"] for sale in sales[:90]),
-                         "recent": sales[:7], "event": next((sale for sale in sales if sale["annotated"]), None)})
+                         "recent": sales[:7], "sales": sales,
+                         "event": next((sale for sale in sales if sale["annotated"]), None)})
     suppliers = [
         {"code": code, "name": name, "lead": int(lead), "fee": int(fee), "shipping": int(shipping),
          "free_at": int(free_at), "minimum": int(minimum)}

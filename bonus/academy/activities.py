@@ -1,5 +1,6 @@
 #@title הכנת פעילויות מקומיות
 from html import escape
+import re
 from IPython.display import HTML, display
 
 try:
@@ -13,10 +14,20 @@ def _rtl(text):
 
 
 def _code(text, first, highlight):
+    token = re.compile(r'''("[^"]*"|'[^']*'|\b(?:create|select|where|check|return|if|raise|def|from|for|in|not|primary|foreign|key|null)\b)''',
+                       re.IGNORECASE)
     lines = []
     for number, line in enumerate(text.splitlines(), first):
         style = ' style="background:#fff1c2;font-weight:bold"' if number == highlight else ''
-        lines.append(f'<span{style}>{number:>3}  {escape(line)}</span>')
+        parts = []
+        end = 0
+        for match in token.finditer(line):
+            parts.append(escape(line[end:match.start()]))
+            color = "#933a20" if match.group()[0] in "\"'" else "#244fb1"
+            parts.append(f'<span style="color:{color}">{escape(match.group())}</span>')
+            end = match.end()
+        parts.append(escape(line[end:]))
+        lines.append(f'<span{style}>{number:>3}  {"".join(parts)}</span>')
     return '<pre dir="ltr" style="text-align:left;overflow:auto"><code>' + '\n'.join(lines) + '</code></pre>'
 
 
@@ -54,35 +65,3 @@ def question(prompt, choices, expected, explanation, source):
     reveal.on_click(reveal_answer)
     display(widgets.VBox([widgets.HBox([answer, check, reveal],
                                        layout=widgets.Layout(flex_flow="row wrap")), result]))
-
-
-def graph_walkthrough(steps):
-    def render(index):
-        title, explanation, filename, code = steps[index]
-        return (_rtl(f"<h3>{index+1} / {len(steps)} · {escape(title)}</h3>"
-                     f"<p>{escape(explanation)}</p>")
-                + f'<p dir="ltr"><code>{escape(filename)}</code></p>' + _code(*code))
-
-    if widgets is None:
-        for index in range(len(steps)):
-            display(HTML(render(index)))
-        return
-    play = widgets.Play(min=0, max=len(steps)-1, interval=3000, repeat=False)
-    slider = widgets.IntSlider(min=0, max=len(steps)-1, readout=False)
-    widgets.jslink((play, "value"), (slider, "value"))
-    back = widgets.Button(description="הקודם")
-    next_step = widgets.Button(description="הבא")
-    output = widgets.HTML()
-
-    def show(_=None):
-        output.value = render(slider.value)
-        back.disabled = slider.value == slider.min
-        next_step.disabled = slider.value == slider.max
-
-    back.on_click(lambda _: slider.set_trait("value", slider.value - 1))
-    next_step.on_click(lambda _: slider.set_trait("value", slider.value + 1))
-    slider.observe(show, names="value")
-    show()
-    display(widgets.VBox([widgets.HBox([back, play, next_step],
-                                       layout=widgets.Layout(flex_flow="row wrap")),
-                          slider, output]))

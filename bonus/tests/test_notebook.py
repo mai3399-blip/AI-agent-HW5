@@ -90,7 +90,7 @@ class AcademyTests(unittest.TestCase):
                 self.assertIsNone(cell["execution_count"])
 
     def test_executable_cells_only_import_local_display_and_maths(self):
-        allowed = {"html", "IPython.display", "ipywidgets", "decimal"}
+        allowed = {"html", "IPython.display", "ipywidgets", "decimal", "datetime", "re"}
         for tag, source in self.code_cells():
             tree = ast.parse(source)
             for item in ast.walk(tree):
@@ -174,25 +174,32 @@ class AcademyTests(unittest.TestCase):
         source, = [source for tag, source in self.code_cells() if tag == "animation"]
         steps = ast.literal_eval(ast.parse(source).body[0].value.args[0])
         self.assertEqual(len(steps), 9)
-        for _, _, location, (excerpt, first, highlight) in steps:
-            filename, focus = location.rsplit(":", 1)
+        for _, _, location, (excerpt, first, highlight), *_ in steps:
+            filename, focus = location.split(" · ", 1)[0].rsplit(":", 1)
             lines = excerpt.splitlines()
             self.assertEqual(self.source(filename)[first-1:first-1+len(lines)], lines)
             self.assertEqual(int(focus), highlight)
         exec(compile(source, "<animation>", "exec"), scope)
         controls, slider, panel = output[-1].children
-        back, play, advance = controls.children
+        back, play, advance, restart = controls.children
         self.assertTrue(back.disabled)
         self.assertEqual((play.min, play.max, play.repeat), (0, 8, False))
-        for index, (title, _, _, _) in enumerate(steps):
-            self.assertIn(f"{index+1} / 9", panel.value)
+        for index, (title, _, _, _, active, incoming, outgoing, next_step) in enumerate(steps):
+            self.assertIn(f"{index+1}/9", panel.value)
             self.assertIn(title, panel.value)
             self.assertIn('dir="ltr"', panel.value)
+            self.assertRegex(panel.value, rf'aria-current="step"[^>]+>{active}<')
+            for value in (incoming, outgoing, next_step):
+                self.assertIn(scope["escape"](value), panel.value)
             if index < 8:
                 advance.click()
         self.assertTrue(advance.disabled)
         back.click()
         self.assertEqual(slider.value, 7)
+        play.playing = True
+        restart.click()
+        self.assertEqual(slider.value, 0)
+        self.assertFalse(play.playing)
         scope["widgets"] = None
         before = len(output)
         exec(compile(source, "<animation without widgets>", "exec"), scope)
@@ -205,6 +212,126 @@ class AcademyTests(unittest.TestCase):
         with redirect_stdout(stdout):
             exec(compile(experiment, "<experiment>", "exec"), {})
         self.assertEqual(stdout.getvalue().splitlines(), ["100", "0"])
+
+    def interactive_cells(self, tag):
+        return [source for label, source in self.code_cells() if label == tag]
+
+    def test_data_filters_visit_real_paper_and_pen_records(self):
+        scope, output = self.code_namespace()
+        source, = self.interactive_cells("data-explorer")
+        exec(source, scope)
+        filter_bar, panel = output[-1].children
+        product, supplier, window, scenario = [column.children[1] for column in filter_bar.children]
+        self.assertEqual(len(product.options), 12)
+        self.assertIn("160", panel.value)
+        self.assertIn("5.60", panel.value)
+        self.assertIn("21 ימים", panel.value)
+        supplier.value = "west"
+        self.assertNotIn("North Office", panel.value)
+        self.assertIn("5.60", panel.value)
+        supplier.value = "all"
+        product.value = "PEN-BLU"
+        scenario.value = "anomaly"
+        self.assertIn("2026-02-14", panel.value)
+        self.assertIn("910", panel.value)
+        window.value = 7
+        self.assertNotIn("2026-02-14", panel.value)
+        scenario.value = "disruption"
+        self.assertIn("המוצר אינו פעיל", panel.value)
+
+    def test_diagrams_select_nodes_and_show_links_and_code(self):
+        scope, output = self.code_namespace()
+        architecture, = self.interactive_cells("architecture")
+        exec(architecture, scope)
+        _, buttons, panel = output[-2].children
+        self.assertEqual(len(buttons.children), 5)
+        for button in buttons.children:
+            button.click()
+            self.assertIn('aria-current="step"', panel.value)
+            self.assertIn("למה צריך אותו", panel.value)
+        controls, slider, journey = output[-1].children
+        controls.children[2].click()
+        self.assertEqual(slider.value, 1)
+        self.assertIn("הגרף מעביר", journey.value)
+        database, = self.interactive_cells("database-map")
+        exec(database, scope)
+        _, buttons, panel = output[-1].children
+        self.assertEqual(len(buttons.children), 11)
+        for button in buttons.children:
+            button.click()
+            self.assertIn("ראשי", panel.value)
+            self.assertIn(f"inventory.{button.description}", panel.value)
+        self.assertIn("demo_state", panel.value)
+
+    def test_every_tool_and_scenario_has_working_steps(self):
+        scope, output = self.code_namespace()
+        for tag, count, required in (
+            ("tool-study", 13, ("מה מובטח?", "<details>")),
+            ("scenario-study", 5, ("5 · אימות ומגבלות", "<pre")),
+        ):
+            sources = self.interactive_cells(tag)
+            self.assertEqual(len(sources), count)
+            for source in sources:
+                exec(source, scope)
+                _, buttons, panel = output[-1].children
+                for button in buttons.children:
+                    button.click()
+                    self.assertTrue(panel.value)
+                self.assertEqual(buttons.children[-1].description, required[0])
+                self.assertIn(required[1], panel.value)
+        source, = self.interactive_cells("demand-preview")
+        exec(source, scope)
+        _, buttons, panel = output[-1].children
+        self.assertIn("22.0333", panel.value)
+        buttons.children[1].click()
+        self.assertIn("11.9222", panel.value)
+        self.assertIn('>90<', panel.value)
+
+    def test_guided_code_and_local_experiment_outcomes(self):
+        scope, output = self.code_namespace()
+        guides = self.interactive_cells("guided-code")
+        self.assertGreaterEqual(len(guides), 20)
+        for source in guides:
+            exec(source, scope)
+            _, control, panel = output[-1].children
+            if hasattr(control, "options"):
+                for _, option in control.options:
+                    control.value = option
+                    self.assertIn("דרישת המטלה", panel.value)
+            else:
+                self.assertEqual(len(control.children), 6)
+                control.children[3].click()
+                self.assertIn("דוחה ביקוש יומי שלילי", panel.value)
+                self.assertIn("background:#fff1c2", panel.value)
+        for source, value, text in zip(self.interactive_cells("local-lab"),
+                                       (-5, 710, 8500, 185, 3),
+                                       ("שלילי", "אריזות", "השנייה עוברת", "נדחית", "2026-03-04"), strict=True):
+            exec(source, scope)
+            controls, panel = output[-1].children
+            controls.children[1 if text == "השנייה עוברת" else 0].children[1].value = value
+            self.assertIn(text, panel.value)
+
+    def test_all_interactive_source_references_are_exact(self):
+        def inspect(value):
+            if isinstance(value, dict):
+                for item in value.values():
+                    inspect(item)
+            if not isinstance(value, (tuple, list)):
+                return
+            for index, item in enumerate(value[:-1]):
+                following = value[index+1]
+                match = re.match(r"^(.+\.(?:py|sql|ipynb|md|txt)):(\d+) · ", item) if isinstance(item, str) else None
+                if match and isinstance(following, tuple) and len(following) == 3:
+                    excerpt, first, focus = following
+                    lines = excerpt.splitlines()
+                    self.assertEqual(int(match[2]), focus)
+                    self.assertEqual(lines, self.source(match[1])[first-1:first-1+len(lines)])
+            for item in value:
+                inspect(item)
+        for tag, source in self.code_cells():
+            if tag not in {"setup", "experiment"}:
+                arguments = ast.parse(source).body[0].value.args
+                inspect(tuple(ast.literal_eval(argument) for argument in arguments))
 
 
 if __name__ == "__main__":
