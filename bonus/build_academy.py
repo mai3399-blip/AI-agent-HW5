@@ -636,12 +636,19 @@ def build_page(content=None):
     foundation = json.loads(asset("foundation.json"))
     for chapter, (title, text) in zip(chapters, foundation, strict=True):
         chapter["foundation"] = {"title": title, "text": text}
+    chapters[0]["foundation"]["text"] += "\n\nבמטלה ארבע משימות עסקיות וחמישה תרחישים שנבדקו, כולל Prompt Injection (הודעה שמנסה לתת לסוכן הוראות). בנוסף הדגמנו איפוס, קידום שעון מדומה, קליטת הזמנות, חזרה בטוחה על הפעולה ושחזור שיחה."
+    chapters[4]["testing"] = stage4_content()
     data = json.dumps(chapters, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    script = asset("app.js") + "\n" + asset("tutor_ui.js")
+    script = "\n".join(asset(name) for name in ("stage4.js", "app.js", "tutor_ui.js"))
     if "</script" in script.lower():
         raise ValueError("Unsafe inline script")
     return asset("app.html").replace("/*__CSS__*/", asset("app.css")).replace(
         "/*__DATA__*/", data).replace("/*__JS__*/", script)
+
+
+def stage4_content():
+    original = runpy.run_path(str(ROOT / "academy" / "source_map.py"))["original"]
+    return runpy.run_path(str(ROOT / "academy" / "stage4.py"))["payload"](original)
 
 
 def knowledge_base(content):
@@ -653,7 +660,7 @@ def knowledge_base(content):
     pages = (ROOT / "academy" / "assignment.txt").read_text(encoding="utf-8").split("\f")
     for index, page in enumerate(pages, 1):
         sources[f"student-instructions.pdf · עמוד {index}"] = page.strip()
-    for name in ("foundation.json", "seminar.py", "curriculum.json", "interactive_content.py", "tutoring.py"):
+    for name in ("foundation.json", "seminar.py", "curriculum.json", "interactive_content.py", "tutoring.py", "stage4.py"):
         text = (ROOT / "academy" / name).read_text(encoding="utf-8-sig")
         if name.endswith(".json"):
             text = "\n".join(text.splitlines()).replace("\\n", "\n")
@@ -765,6 +772,16 @@ def build_matrix(content):
             rows.append(row([f'{chapter} · {ref["symbol"]}', "קריאת קוד ובדיקת דרישה", link(ref),
                              ref["note"] or "הקטע מחבר את הדרישה להסבר השלב או לבדיקות המקוריות.",
                              "איזו שורה נותנת את ההגנה או מאפשרת את המעבר?"]))
+    testing = stage4_content()
+    for name, _, _, _, _, _, operation, effect, (location, _) in testing["controls"]:
+        rows.append(row([f"4 · בקרת מחברת · {name}", "תהליך ההרצה המקורי ובטיחות חזרה", location,
+                         operation + " " + effect, "השוואת ערכים וצפייה בתא המקורי"]))
+    for _, name, goal, _, _, _, expected, _, _, limitation, refs in testing["scenarios"]:
+        rows.append(row([f"4 · {name}", goal, ", ".join(location for location, _ in refs),
+                         expected + " " + limitation, "מעבר מבקשה לראיות והשוואת מצב לפני ואחרי"]))
+    for (name, explanation), (location, _) in zip(testing["tests"], testing["proof"], strict=True):
+        rows.append(row([f"4 · {name}", "בדיקה ותיחום הראיה", location, explanation,
+                         "השוואת תנאי פתיחה, פעולה ותוצאה ובחירת שורה במקור"]))
     return "\n".join(rows) + "\n"
 
 

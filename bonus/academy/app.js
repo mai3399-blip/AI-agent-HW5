@@ -557,25 +557,11 @@ function coreLesson(index, current) {
     activities.push(first("trace_lesson"));
   }
   if(index===4) {
-    const testing=box("card");
-    testing.append(h("לכל בדיקה שאלה אחרת"),table(["סוג","מה הוא עוזר לנו לדעת"],[
-      ["בדיקת יחידה","האם כלי אחד מחשב נכון בקלט ידוע?"],
-      ["אינטגרציה עם מסד מבודד","האם בקשה נשמרת או נדחית דרך PostgreSQL בזמן אמת?"],
-      ["סוכן מתוסרט","האם הגרף מעביר בקשות ותוצאות במסלול שבחרנו?"],
-      ["בדיקת מודל חי","האם המודל המוגדר יודע לקרוא לכלי?"],
-      ["תרחיש עסקי מקצה לקצה","מה המודל עשה ומה באמת נשמר במקרה הזה?"]
-    ]));
-    $("core").append(testing);
-    activities.push(first("test_lab"));
+    $("core").append(chapterFour(current.testing));
+    return;
   }
   if(index===5) activities.push(first("review_check"),first("question",block=>block.args[2]==="inventory_create_draft"));
   for(const block of activities.filter(Boolean)) $("core").append(blockView(block));
-  if(index===4) {
-    const group=box("card");
-    group.append(h("במה נבדלו חמש ההרצות?"),tabs(blocks.filter(block=>block.kind==="scenario_lesson")
-      .map(block=>[block.args[0],block]),blockView));
-    $("core").append(group);
-  }
 }
 function open(index,focus=true) {
   timers.forEach(clearInterval);timers.clear();
@@ -592,6 +578,7 @@ function open(index,focus=true) {
     if(i===index)el.setAttribute("aria-current","page");else el.removeAttribute("aria-current");
   });
   $("core").replaceChildren(foundationView(current.foundation.text));
+  if(index===4) $("core").replaceChildren();
   coreLesson(index,current);
   showSubject(0);
   $("prev").disabled=index===0;

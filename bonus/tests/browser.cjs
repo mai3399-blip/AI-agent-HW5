@@ -196,6 +196,45 @@ async function main() {
     await section.getByText("$750.00",{exact:true}).waitFor();
     await section.getByRole("button",{name:"סל אחד",exact:true}).click();
     await section.getByText("$620.00",{exact:true}).waitFor();
+    await nav.nth(4).click();
+    const core=frame.locator("#core");
+    await core.getByRole("button",{name:/מפעילים את התרחיש פעם אחת/}).click();
+    await core.getByText("התא המקורי",{exact:true}).click();
+    await core.locator('pre[dir="ltr"]').getByText("if run_scenario_prompt:",{exact:true}).waitFor();
+    await core.getByRole("button",{name:"חמשת התרחישים והתוצאות בפועל"}).click();
+    for(const row of data[4].testing.scenarios){
+      await core.getByRole("button",{name:row[1],exact:true}).click();
+      await core.getByText("הבקשה המקורית למודל באנגלית",{exact:true}).click();
+      assert.equal(await core.locator("pre").textContent(), row[4]);
+      await core.getByRole("button",{name:"3 · התוצאה בפועל"}).click();
+      await core.getByText(row[8][0][2],{exact:true}).waitFor();
+    }
+    await core.getByRole("button",{name:"איחור אצל ספק",exact:true}).click();
+    await core.getByRole("button",{name:"2 · כלים וראיות"}).click();
+    await core.getByText("reorder_point",{exact:true}).click();
+    await core.getByText(/שתי קריאות כשלו/).waitFor();
+    await screenshot("14-scenario-evidence");
+    await core.getByRole("button",{name:"איפוס, הזזת שעון, קליטת הזמנות והמשך שיחה"}).click();
+    await core.getByRole("button",{name:"receive_now",exact:true}).click();
+    await core.getByRole("button",{name:"True",exact:true}).click();
+    await core.getByText(/קולט הזמנות שנשלחו/).waitFor();
+    await core.getByRole("button",{name:"False",exact:true}).click();
+    await core.getByText("מדלג על קליטה.",{exact:true}).waitFor();
+    await core.getByRole("button",{name:"טיוטה, שליחה וקבלה",exact:true}).click();
+    await core.getByRole("button",{name:/קבלה חוזרת/}).click();
+    await core.getByText(/0 הזמנות נוספות/).waitFor();
+    await screenshot("15-notebook-operator");
+    await core.getByRole("button",{name:"הבדיקות בקוד והמשמעות שלהן"}).click();
+    await core.getByRole("button",{name:"אינטגרציה",exact:true}).click();
+    await core.getByText(/החיבור השני ממתין/).waitFor();
+    await core.getByText("פתחי את הקוד או את תיעוד ההרצה",{exact:true}).click();
+    const code=core.locator('pre[dir="ltr"]');
+    const firstLine=code.locator(".source-line button").first();
+    await firstLine.click();
+    assert.equal(await code.locator(".source-line.active").getAttribute("data-line"),"149");
+    await core.getByRole("button",{name:"שאלו את המורה על הקוד הזה",exact:true}).click();
+    assert.match(await frame.locator("#tutor-context").textContent(), /tests\/test_postgres\.py · שורה 149/);
+    await frame.locator("#tutor-close").click();
     section=await open(5,"review_check");
     await section.getByRole("button",{name:"השווי להסבר"}).click();
     await section.getByRole("heading",{name:"דרך אחת להסביר"}).waitFor();
@@ -231,7 +270,7 @@ async function main() {
     assert.ok(await frame.locator("html").evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Mobile viewport overflows");
     assert.deepEqual(errors,[]);
     assert.deepEqual(requests,[]);
-    console.log(`Chrome passed: six lessons, ${sections} optional sections, mock Colab tutor bridge, mobile layout and thirteen captures.`);
+    console.log(`Chrome passed: six lessons, ${sections} optional sections, Chapter 4 workflow and evidence, mock Colab tutor bridge and mobile layout.`);
   } finally {
     await browser.close();
   }
