@@ -48,7 +48,8 @@ class AcademyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.content = BUILD["load_content"]()
-        cls.book = json.loads((ROOT / "inventory_agent_academy.ipynb").read_text(encoding="utf-8"))
+        cls.artifact = json.loads((ROOT / "inventory_agent_academy.ipynb").read_text(encoding="utf-8"))
+        cls.book = BUILD["build_lesson_cells"](cls.content)
         cls.sources = {}
 
     def source(self, path):
@@ -72,9 +73,27 @@ class AcademyTests(unittest.TestCase):
         return scope, output
 
     def test_regenerated_notebook_and_matrix(self):
-        nbformat.validate(nbformat.from_dict(self.book))
-        self.assertEqual(self.book, BUILD["build_notebook"](self.content))
+        nbformat.validate(nbformat.from_dict(self.artifact))
+        self.assertEqual(self.artifact, BUILD["build_notebook"](self.content))
         self.assertEqual((ROOT / "learning_objectives.md").read_text(encoding="utf-8"), BUILD["build_matrix"](self.content))
+
+    def test_launcher_is_single_cleared_form_with_exact_browser_page(self):
+        cell, = [cell for cell in self.artifact["cells"] if cell["cell_type"] == "code"]
+        self.assertEqual(cell["metadata"]["cellView"], "form")
+        self.assertEqual(cell["outputs"], [])
+        self.assertIsNone(cell["execution_count"])
+        tree = ast.parse("".join(cell["source"]))
+        self.assertEqual(len(tree.body), 2)
+        self.assertEqual(tree.body[0].module, "IPython.display")
+        class Frame(HTMLParser):
+            page = None
+            def handle_starttag(self, tag, attrs):
+                if tag == "iframe":
+                    self.page = dict(attrs)["srcdoc"]
+        frame = Frame()
+        frame.feed(ast.literal_eval(tree.body[1].value.args[0].args[0]))
+        self.assertEqual(frame.page, BUILD["build_page"](self.content))
+        self.assertNotRegex(frame.page, r"<script\s+src=|fetch\(|XMLHttpRequest|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|sb_secret_[\w-]{12,}")
 
     def test_chapters_in_order_and_no_stored_data_or_app(self):
         chapters = [cell["metadata"]["chapter_heading"] for cell in self.book["cells"]

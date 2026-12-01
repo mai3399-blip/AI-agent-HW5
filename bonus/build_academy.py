@@ -1,6 +1,7 @@
 """Build a sequential, offline Colab lesson from the original assignment blobs."""
 
 import argparse
+import ast
 from html import escape
 import json
 from pathlib import Path
@@ -306,6 +307,10 @@ def lesson_card(card, index, *, show_question=True):
                           location(ref), raw_ref(ref))
     elif index in (1, 2, 3, 5):
         yield traced_study(card)
+    if index == 5:
+        ref = card["sources"][0]
+        yield interaction("השווי להסבר", "goal-review", "review_check", card["question"], card["answer"],
+                          location(ref), raw_ref(ref))
     if show_question:
         yield markdown(rtl("<details><summary>נסי להסביר · " + escape(card["question"]) +
                            "</summary>" + paragraph(card["answer"]) + "</details>"))
@@ -328,7 +333,7 @@ def loop_steps(by_symbol):
     ]
 
 
-def build_notebook(content=None):
+def build_lesson_cells(content=None):
     if content is None:
         content = load_content()
     by_symbol = {ref["symbol"]: ref for card in content["cards"] for ref in card["sources"]}
@@ -450,6 +455,15 @@ def build_notebook(content=None):
                                        [("כמות בניסיון החוזר", 180, 1, 1200)], (180,),
                                        "מניחים אותו מזהה הרצה, ספק ומפתח בקשה. רק הכמות בניסיון השני ניתנת לשינוי.",
                                        card["sources"][0]))
+                stages = [
+                    ("טיוטה", "הסכום והכמות נשמרים, אך עדיין אין משלוח בדרך.", 160, 0, card["sources"][0]),
+                    ("נשלחה", "הכמות בדרך עולה ל־180. הכמות במחסן עדיין 160.", 160, 180, card["sources"][1]),
+                    ("התקבלה", "ביום ההגעה הקבלה מזכה את המלאי ומאפסת את הכמות בדרך.", 340, 0, card["sources"][2]),
+                ]
+                cells.append(interaction("מטיוטה עד קבלה", "lifecycle", "lifecycle", [
+                    (name, note, stock, inbound, location(ref), raw_ref(ref))
+                    for name, note, stock, inbound, ref in stages
+                ]))
             if card["title"] == "calculate_eoq":
                 ref = by_symbol["eoq"]
                 source = raw_ref(ref)[0]
@@ -467,6 +481,15 @@ def build_notebook(content=None):
                 ref = card["sources"][1]
                 cells.append(interaction("נסי קלט שונה לאומדן ביקוש", "demand-preview", "demand_preview",
                                          pens["total90"], pens["event"]["quantity"], pens["event"]["date"],
+                                         location(ref), raw_ref(ref)))
+            if card["title"] == "איחוד הזמנות · consolidation":
+                fixtures = content["fixtures"]
+                vendor = next(row for row in fixtures["suppliers"] if row["code"] == "desk")
+                offers = {row["sku"]: row["price"] for row in fixtures["offers"] if row["supplier"] == "desk"}
+                ref = card["sources"][1]
+                cells.append(interaction("השווי סל מאוחד להזמנות נפרדות", "basket-compare", "basket_compare",
+                                         [(sku, 100, offers[sku]) for sku in ("PEN-BLU", "notebooks", "markers")],
+                                         (vendor["fee"], vendor["shipping"], vendor["free_at"]),
                                          location(ref), raw_ref(ref)))
         if index == 1:
             cells.extend([original_code(by_symbol[symbol]) for symbol in (
@@ -523,6 +546,76 @@ def build_notebook(content=None):
             "language_info": {"name": "python"}}, "nbformat": 4, "nbformat_minor": 4}
 
 
+def browser_lessons(content):
+    notebook = build_lesson_cells(content)
+    chapters = []
+    for cell in notebook["cells"]:
+        metadata = cell["metadata"]
+        source = "".join(cell["source"])
+        if "chapter_heading" in metadata:
+            index = metadata["chapter_heading"]
+            title, intro = LESSON["CHAPTER_INTROS"][index]
+            chapters.append({"title": title, "intro": intro, "sections": [
+                {"title": ["איך מתחילים?", "שני אזורים במסד", "מהו כלי?", "איך מחברים את החלקים?",
+                           "איך בודקים תרחיש?", "מה כבר הבנו?"][index], "blocks": []}
+            ]})
+            continue
+        if not chapters:
+            continue
+        chapter = chapters[-1]
+        if cell["cell_type"] == "code":
+            tag = metadata["tags"][0]
+            if tag == "setup":
+                continue
+            if tag == "experiment":
+                block = {"kind": "eoq"}
+            else:
+                call = ast.parse(source).body[0].value
+                block = {"kind": call.func.id, "args": [ast.literal_eval(arg) for arg in call.args]}
+                jump_title = {"architecture": "איך המערכת שלנו עובדת?", "data_explorer": "חוקר נתוני המחסן",
+                              "database_map": "איך הטבלאות מקושרות?", "trace_lesson": "תור אחד בתשעה צעדים"}
+                if call.func.id in jump_title:
+                    chapter["sections"].append({"title": jump_title[call.func.id], "blocks": []})
+        else:
+            heading = re.match(r"### (.+)\n+", source)
+            if heading:
+                title = re.sub(r"<[^>]+>", "", heading[1])
+                chapter["sections"].append({"title": title, "blocks": []})
+                source = source[heading.end():]
+            block = {"kind": "source" if "original" in metadata else "markup", "html": source}
+            if "original" in metadata:
+                block["ref"] = metadata["original"]
+        if block.get("html", True):
+            chapter["sections"][-1]["blocks"].append(block)
+    return chapters
+
+
+def build_page(content=None):
+    if content is None:
+        content = load_content()
+    def asset(name):
+        return (ROOT / "academy" / name).read_text(encoding="utf-8-sig")
+    data = json.dumps(browser_lessons(content), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    script = asset("app.js")
+    if "</script" in script.lower():
+        raise ValueError("Unsafe inline script")
+    return asset("app.html").replace("/*__CSS__*/", asset("app.css")).replace(
+        "/*__DATA__*/", data).replace("/*__JS__*/", script)
+
+
+def build_notebook(content=None):
+    page = build_page(content)
+    frame = ('<iframe title="האקדמיה לסוכן המלאי" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" '
+             'style="width:100%;height:970px;border:0;border-radius:14px" srcdoc="' + escape(page, quote=True) + '"></iframe>')
+    launch = code("#@title פתיחת האקדמיה\nfrom IPython.display import HTML, display\n"
+                  f"display(HTML({frame!r}))\n", "launch")
+    intro = markdown(rtl(VISUAL["tutor_label"]("סוכן המלאי") + VISUAL["tutor_title"]("לומדות את הסוכן שבנינו", 1) +
+                         paragraph("הריצי את התא פתיחת האקדמיה. כל השיעורים, הקוד והפעילויות יופיעו בתוצאה אחת.")))
+    return {"cells": [intro, launch], "metadata": {"colab": {"name": DEST.name},
+            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+            "language_info": {"name": "python"}}, "nbformat": 4, "nbformat_minor": 4}
+
+
 def build_matrix(content):
     def row(values):
         return "| " + " | ".join(value.replace("|", "&#124;").replace("\n", " ") for value in values) + " |"
@@ -538,6 +631,8 @@ def build_matrix(content):
         chapter = card["chapter"]
         if card["title"] in LESSON["TOOL_STEPS"]:
             activity_name = "תצוגת קלט ופלט וקוד של הכלי"
+        elif chapter == 5:
+            activity_name = "הסבר עצמי, גילוי תשובה ושורה מודגשת"
         elif chapter == 4:
             activity_name = "צעדי תרחיש והשוואה בין תחזית לתצפית"
         elif chapter in (1, 2, 3, 5):
@@ -552,6 +647,16 @@ def build_matrix(content):
         rows.append(row([f"1 · {name}", "11 טבלאות עסקיות וקשרים", link(ref), purpose + " " + relation,
                          "מפת קשרים לחיצה · איזה שדה מזהה רשומה, ואיזה שדה מקשר לטבלה אחרת?"]))
     rows.extend([
+        row(["4 · השוואת סלים", "דמי הזמנה ומשלוח משותפים לסל אחד",
+             " ; ".join(link(ref) for card in content["cards"] if card["title"] == "איחוד הזמנות · consolidation"
+                        for ref in card["sources"]),
+             "בנתוני Desk מחיר הטובין מגיע יחד לסף משלוח חינם, ומשלמים עמלה פעם אחת.",
+             "החליפי בין שלוש הזמנות ב־750 דולר לסל אחד ב־620 דולר."]),
+        row(["1 · מטיוטה עד קבלה", "מעברי מצב וקבלה חוזרת בטוחה",
+             " ; ".join(link(ref) for card in content["cards"] if card["title"] == "טיוטה, שליחה, קבלה וניסיון חוזר"
+                        for ref in card["sources"]),
+             "טיוטה שומרת מקום, שליחה מציבה את הכמות בדרך, וקבלה מזכה את המלאי פעם אחת.",
+             "בחרי מצב ובדקי את הכמות במחסן ובדרך מול הקוד."]),
         row(["1 · שני אזורים במסד נתונים", "הפרדת מידע עסקי משמירת שיחות",
              " ; ".join(link(ref) for ref in content["extra_refs"] if ref["symbol"] in
                         {"inventory · הסכימה העסקית", "inventory_checkpoints · יצירת סכימה"}),
@@ -579,8 +684,12 @@ def build_matrix(content):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--html", type=Path)
     args = parser.parse_args()
     content = load_content()
+    if args.html:
+        args.html.write_text(build_page(content), encoding="utf-8")
+        return
     for path, generated in {DEST: json.dumps(build_notebook(content), indent=2, ensure_ascii=False) + "\n",
                             MATRIX: build_matrix(content)}.items():
         if args.check:
