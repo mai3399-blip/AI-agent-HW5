@@ -43,6 +43,33 @@ async function main() {
     assert.equal(await nav.count(),6);
     const data=await frame.locator("#lesson-data").evaluate(el=>JSON.parse(el.textContent));
     assert.deepEqual(data.map(chapter=>chapter.sections.length),[4,6,6,5,6,4]);
+    const componentGrid=frame.locator("#core .concept-grid");
+    const cardLayout=()=>componentGrid.evaluate(grid=>[...grid.children].map(card=>{
+      const {x,y,height}=card.getBoundingClientRect();
+      return {x,y,height};
+    }));
+    assert.deepEqual(await componentGrid.locator("h3 bdi").allTextContents(),
+      ["LLM","Python","LangGraph","Supabase & PostgreSQL"]);
+    assert.equal(await componentGrid.locator(".concept-example").count(),4);
+    const desktopCards=await cardLayout();
+    assert.equal(new Set(desktopCards.map(card=>card.x)).size,2);
+    assert.equal(new Set(desktopCards.map(card=>card.y)).size,2);
+    assert.equal(new Set(desktopCards.map(card=>card.height)).size,1);
+    const introText=data[0].foundation.text.split("# ארבעת הרכיבים המרכזיים\n")[1].split("\n# איך בנינו")[0];
+    const renderedCards=await componentGrid.textContent();
+    for(const paragraph of introText.split("\n").filter(line=>!line.includes(" — "))){
+      assert.ok(renderedCards.includes(paragraph),"The cards must retain every original paragraph");
+    }
+    const introArchitecture=frame.locator('#core [data-activity="architecture"]');
+    assert.ok(await componentGrid.evaluate(grid=>grid.nextElementSibling.dataset.activity==="architecture"));
+    await introArchitecture.getByRole("button",{name:"PostgreSQL",exact:true}).click();
+    assert.equal(await introArchitecture.locator('[aria-current="step"]').first().textContent(),"PostgreSQL");
+    await introArchitecture.getByRole("button",{name:"הבא",exact:true}).click();
+    await screenshot("16-intro-desktop");
+    await nav.nth(1).click();
+    assert.deepEqual(await componentGrid.locator("h3 bdi").allTextContents(),
+      ["products","suppliers","supplier_products"]);
+    await nav.nth(0).click();
     const find=(chapter,kind,match=()=>true)=>{
       const matches=block=>block.kind===kind&&match(block);
       for(const [index,section] of data[chapter].sections.entries()) {
@@ -265,7 +292,12 @@ async function main() {
         sections++;
       }
     }
+    await nav.nth(0).click();
     await page.setViewportSize({width:390,height:900});
+    const mobileCards=await cardLayout();
+    assert.equal(new Set(mobileCards.map(card=>card.x)).size,1);
+    assert.equal(new Set(mobileCards.map(card=>card.y)).size,4);
+    await screenshot("17-intro-mobile");
     assert.equal(await frame.locator("html").getAttribute("dir"),"rtl");
     assert.ok(await frame.locator("html").evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Mobile viewport overflows");
     assert.deepEqual(errors,[]);

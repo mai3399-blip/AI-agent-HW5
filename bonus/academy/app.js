@@ -261,6 +261,7 @@ const activities = {
       panel.append(flow(names,[name]),h(role),p(reason),p(example),p(links),fold("איפה זה נמצא בקוד?",snippet(location,source)));
       return panel;
     }),h("עקבי אחר בקשת מלאי אחת"),
+    p("המודל מבקש כלי, LangGraph מנתב אליו והכלי מחזיר תוצאה לשיחה. המודל קורא אותה ומחליט אם לבקש כלי נוסף או לסיים."),
     animation(journey,([active,text])=>{const panel=box("offset");panel.append(flow(names,active),p(text));return panel;}));
     return wrap;
   },
@@ -506,10 +507,9 @@ function showSubject(sub) {
 function lessonBlocks(current) {
   return current.sections.flatMap(section=>[...section.blocks,...section.parts.flatMap(part=>part.blocks)]);
 }
-function foundationView(text) {
-  const panel=box("card foundation");
+function appendFoundation(panel, lines) {
   let list=null;
-  for(const line of text.split("\n")) {
+  for(const line of lines) {
     if(line.startsWith("- ")||/^\d+\. /.test(line)) {
       if(!list) {list=node(line.startsWith("- ")?"ul":"ol");panel.append(list);}
       list.append(node("li",line.replace(/^(?:-|\d+\.) /,"")));
@@ -519,12 +519,65 @@ function foundationView(text) {
       else if(line.trim()) panel.append(p(line));
     }
   }
+}
+const architectureCards = [
+  ["LLM — המוח של הסוכן", "LLM", "המוח של הסוכן", "🧠", "lilac", 1],
+  ["Python — הכלים של הסוכן", "Python", "הכלים של הסוכן", "🛠", "mint", 1],
+  ["LangGraph — מנהל תהליך העבודה", "LangGraph", "מנהל תהליך העבודה", "🔀", "sky", -1,
+    "בבדיקת מלאי הנייר, LangGraph מעביר את הבקשה לכלי המלאי ומחזיר את התוצאה למודל כדי שיוכל להחליט אם לבדוק גם ספקים."],
+  ["Supabase ו-PostgreSQL — מסד הנתונים", "Supabase & PostgreSQL", "מסד הנתונים", "🗄", "peach", 2],
+];
+const databaseCards = [
+  ["# דוגמה: טבלת המוצרים", "products", "טבלת המוצרים", "📦", "mint"],
+  ["# דוגמה: טבלת הספקים", "suppliers", "טבלת הספקים", "🚚", "sky"],
+  ["# דוגמה: הקשר בין מוצרים לספקים", "supplier_products", "הקשר בין מוצרים לספקים", "🔗", "lilac"],
+];
+function conceptGrid(lines, specs) {
+  const grid = box("concept-grid");
+  specs.forEach(([marker, technology, role, icon, color, exampleIndex, extraExample], index) => {
+    const start = lines.indexOf(marker);
+    const end = index + 1 < specs.length ? lines.indexOf(specs[index + 1][0]) : lines.length;
+    const description = lines.slice(start + 1, end);
+    const example = exampleIndex >= 0 ? description.splice(exampleIndex, 1)[0] : extraExample;
+    const card = node("article", undefined, {class:`concept-card ${color}`});
+    const header = box("concept-header");
+    const title = node("h3");
+    title.append(node("bdi", technology, {dir:"ltr"}), node("span", role));
+    header.append(node("span", icon, {class:"concept-icon", "aria-hidden":"true"}), title);
+    card.append(header);
+    appendFoundation(card, description);
+    if (example) {
+      const inset = box("concept-example");
+      inset.append(node("strong","דוגמה מהתרגיל"), p(example));
+      card.append(inset);
+    }
+    grid.append(card);
+  });
+  return grid;
+}
+function foundationView(index, current) {
+  const panel=box("card foundation");
+  const lines=current.foundation.text.split("\n");
+  if(index===0 || index===1) {
+    const intro=index===0;
+    const first=lines.indexOf(intro ? "# ארבעת הרכיבים המרכזיים" : databaseCards[0][0]);
+    const last=lines.indexOf(intro ? "# איך בנינו את המערכת?" : "# מה זה RPC?");
+    appendFoundation(panel, lines.slice(0,first));
+    panel.append(h(intro ? lines[first].slice(2) : "שלוש טבלאות שעובדות יחד"),
+      conceptGrid(lines.slice(first,last), intro ? architectureCards : databaseCards));
+    if(intro) {
+      panel.append(blockView(lessonBlocks(current).find(block=>block.kind==="architecture")));
+    }
+    appendFoundation(panel, lines.slice(last));
+  } else {
+    appendFoundation(panel, lines);
+  }
   return panel;
 }
 function coreLesson(index, current) {
   const blocks=lessonBlocks(current), first=(kind,test=()=>true)=>blocks.find(block=>block.kind===kind&&test(block));
   const activities=[];
-  if(index===0) activities.push(first("architecture"),first("stage_journey"),first("paper_intro"));
+  if(index===0) activities.push(first("stage_journey"),first("paper_intro"));
   if(index===1) {
     activities.push(first("schema_map"),first("database_map"),first("code_lesson",block=>block.args[0][0][0]==="primary key"),
       first("local_experiment",block=>block.args[0]==="demand"));
@@ -577,8 +630,7 @@ function open(index,focus=true) {
   [...$("chapters").children].forEach((el,i)=>{
     if(i===index)el.setAttribute("aria-current","page");else el.removeAttribute("aria-current");
   });
-  $("core").replaceChildren(foundationView(current.foundation.text));
-  if(index===4) $("core").replaceChildren();
+  $("core").replaceChildren(...(index===4 ? [] : [foundationView(index,current)]));
   coreLesson(index,current);
   showSubject(0);
   $("prev").disabled=index===0;
