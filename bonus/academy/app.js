@@ -24,7 +24,7 @@ let chapter = 0;
 let subject = 0;
 const complete = new Set();
 const timers = new Set();
-const total = chapters.reduce((sum,item)=>sum+item.sections.length,0);
+const total = chapters.length;
 
 function select(values, change) {
   const field = node("select");
@@ -83,6 +83,7 @@ function flow(names, active) {
 }
 function snippet(location, [source, start, focus], onLine) {
   const output = box("offset");
+  let selectedLine=focus;
   if (location) {
     const match = /^([^:]+):(\d+) · (.+)$/.exec(location);
     if (match) {
@@ -93,6 +94,9 @@ function snippet(location, [source, start, focus], onLine) {
         ref.append(item);
       }
       output.append(ref);
+      const ask=button("שאלו את המורה על הקוד הזה",()=>window.academyAskAbout({file:match[1],line:selectedLine}));
+      ask.className="offset";
+      output.append(ask);
     } else output.append(node("div",location,{class:"location",dir:"ltr"}));
   }
   const pre = node("pre",undefined,{dir:"ltr",tabindex:"0"}), code = node("code");
@@ -108,7 +112,10 @@ function snippet(location, [source, start, focus], onLine) {
       colored.append(word);
     });
     if (onLine) {
-      const link = button("",()=>onLine(number));
+      const link = button("",()=>{
+        selectedLine=number;
+        onLine(number);
+      });
       link.append(colored);
       link.setAttribute("aria-label","שורה "+number);
       link.style.cssText="font:inherit;min-height:0;border:0;padding:0 4px;color:inherit;background:transparent;text-align:left";
@@ -461,6 +468,9 @@ function blockView(block) {
   if(block.kind==="source") {
     const content=box("offset");content.innerHTML=block.html;
     content.querySelectorAll("a").forEach(link=>{link.target="_blank";link.rel="noopener noreferrer";});
+    content.prepend(button("שאלו את המורה על הקוד הזה",()=>window.academyAskAbout({
+      file:block.ref.file,line:block.ref.focus
+    })));
     return fold(`קוד מקורי · ${block.ref.file}:${block.ref.first}–${block.ref.last}`,content);
   }
   const panel=box("card");
@@ -471,24 +481,16 @@ function blockView(block) {
 
 function updateProgress() {
   $("progress").max=total;$("progress").value=complete.size;
-  $("progress-text").textContent=`התקדמות בהפעלה זו · ${complete.size} מתוך ${total} נושאים`;
-  const done=complete.has(chapter+":"+subject);
-  $("done").textContent=done?"✓ נלמד · ביטול סימון":"סימון הנושא כנלמד";
+  $("progress-text").textContent=`התקדמות בהפעלה זו · ${complete.size} מתוך ${total} שיעורים`;
+  const done=complete.has(chapter);
+  $("done").textContent=done?"✓ נלמד · ביטול סימון":"סימון השיעור כנלמד";
   $("done").setAttribute("aria-pressed",String(done));
 }
-function open(index,sub=0,focus=true) {
-  timers.forEach(clearInterval);timers.clear();
-  chapter=index;subject=sub;
+function showSubject(sub) {
+  subject=sub;
   const current=chapters[chapter], section=current.sections[sub];
-  $("eyebrow").textContent=`פרק ${chapter} · ${sub+1} מתוך ${current.sections.length} נושאים`;
-  $("title").textContent=chapter===0?"מה אנחנו בונים?":current.title;
-  $("intro").textContent=current.intro;
-  $("section").replaceChildren(...current.sections.map(({title},i)=>node("option",title,{value:i})));
   $("section").value=String(sub);
-  $("position").textContent=`נושא ${sub+1} / ${current.sections.length}`;
-  [...$("chapters").children].forEach((el,i)=>{
-    if(i===index)el.setAttribute("aria-current","page");else el.removeAttribute("aria-current");
-  });
+  $("position").textContent="";
   $("lesson").replaceChildren(node("h2",section.title),...section.blocks.map(blockView));
   if(section.parts.length) {
     const body=box("card");
@@ -500,22 +502,113 @@ function open(index,sub=0,focus=true) {
       }));
     $("lesson").append(body);
   }
-  $("prev").disabled=chapter===0&&subject===0;
-  $("next").disabled=chapter===chapters.length-1&&subject===current.sections.length-1;
+}
+function lessonBlocks(current) {
+  return current.sections.flatMap(section=>[...section.blocks,...section.parts.flatMap(part=>part.blocks)]);
+}
+function foundationView(text) {
+  const panel=box("card foundation");
+  let list=null;
+  for(const line of text.split("\n")) {
+    if(line.startsWith("- ")||/^\d+\. /.test(line)) {
+      if(!list) {list=node(line.startsWith("- ")?"ul":"ol");panel.append(list);}
+      list.append(node("li",line.replace(/^(?:-|\d+\.) /,"")));
+    } else {
+      list=null;
+      if(line.startsWith("# ")) panel.append(h(line.slice(2)));
+      else if(line.trim()) panel.append(p(line));
+    }
+  }
+  return panel;
+}
+function coreLesson(index, current) {
+  const blocks=lessonBlocks(current), first=(kind,test=()=>true)=>blocks.find(block=>block.kind===kind&&test(block));
+  const activities=[];
+  if(index===0) activities.push(first("architecture"),first("stage_journey"),first("paper_intro"));
+  if(index===1) {
+    activities.push(first("schema_map"),first("database_map"),first("code_lesson",block=>block.args[0][0][0]==="primary key"),
+      first("local_experiment",block=>block.args[0]==="demand"));
+    const cap=blocks.find(block=>block.kind==="code_lesson"&&block.args[0].some(
+      entry=>entry[1].includes("inventory_create_draft · ספק, אריזה ותקרה")));
+    if(cap) {
+      const note=box("card");
+      note.append(p("התקרה בטבלת המוצרים היא נתון. כדי לאכוף אותה, פונקציית הטיוטה מחברת את הכמות שכבר נשמרה ואת הכמות החדשה לפני השמירה."),
+        fold("איך נאכפת תקרת הכמות בקוד?",blockView(cap)));
+      $("core").append(note);
+    }
+  }
+  if(index===2) {
+    const group=box("card");
+    group.append(p("InventoryService הוא המקום שבו הפונקציות קוראות את תמונת המלאי, מחשבות ופונות לפעולות המוגדרות במסד. מעטפת הכלים מוסיפה לכל פונקציה שם, תיאור וסכמת קלט: החוזה שמגדיר אילו שדות מותר למודל למסור."));
+    const tools=blocks.filter(block=>block.kind==="tool_lesson");
+    const groups=[["קבלת מידע",tools.slice(0,4)],["חישובים",tools.slice(4,9)],
+      ["תכנון",tools.slice(9,10)],["פעולות ותיעוד",tools.slice(10)]];
+    group.append(h("גלי את 13 הכלים"),tabs(groups,entries=>tabs(entries.map(block=>
+      [plainTopics[block.args[0]]||block.args[0],block]),blockView)));
+    $("core").append(group);
+  }
+  if(index===3) {
+    const guide=box("card");
+    guide.append(h("מה בדיוק עובר בין המודל לכלי?"),
+      p("מצב השיחה הוא אוסף ההודעות שנצברו. MessagesState שומר את האוסף הזה, ו־StateGraph מחבר את תחנות העבודה. בתחנת agent המודל קורא את ההודעות; ToolNode מפעיל את הכלי ומוסיף את התוצאה. tools_condition בודק אם נדרשת קריאת כלי או אם אפשר לסיים."),
+      p("START מסמן היכן נכנסים, והקשת חזרה מהכלים מחזירה את התוצאה למודל. END מסיים את התור. מגבלת 30 הצעדים מונעת מצב שבו מסלול לא נגמר ממשיך להפעיל כלים."),
+      fold("מה ההבדל בין זיכרון שיחה להגנת הזמנה?",p("Checkpoint שומר את מצב ההודעות לפי מזהה שיחה, thread ID. גם אם שחזרנו את כל ההודעות, רק מפתח הבקשה במסד מונע שמירה של הזמנה זהה פעמיים. אלו שתי הגנות למטרות שונות.")));
+    $("core").append(guide);
+    activities.push(first("trace_lesson"));
+  }
+  if(index===4) {
+    const testing=box("card");
+    testing.append(h("לכל בדיקה שאלה אחרת"),table(["סוג","מה הוא עוזר לנו לדעת"],[
+      ["בדיקת יחידה","האם כלי אחד מחשב נכון בקלט ידוע?"],
+      ["אינטגרציה עם מסד מבודד","האם בקשה נשמרת או נדחית דרך PostgreSQL בזמן אמת?"],
+      ["סוכן מתוסרט","האם הגרף מעביר בקשות ותוצאות במסלול שבחרנו?"],
+      ["בדיקת מודל חי","האם המודל המוגדר יודע לקרוא לכלי?"],
+      ["תרחיש עסקי מקצה לקצה","מה המודל עשה ומה באמת נשמר במקרה הזה?"]
+    ]));
+    $("core").append(testing);
+    activities.push(first("test_lab"));
+  }
+  if(index===5) activities.push(first("review_check"),first("question",block=>block.args[2]==="inventory_create_draft"));
+  for(const block of activities.filter(Boolean)) $("core").append(blockView(block));
+  if(index===4) {
+    const group=box("card");
+    group.append(h("במה נבדלו חמש ההרצות?"),tabs(blocks.filter(block=>block.kind==="scenario_lesson")
+      .map(block=>[block.args[0],block]),blockView));
+    $("core").append(group);
+  }
+}
+function open(index,focus=true) {
+  timers.forEach(clearInterval);timers.clear();
+  chapter=index;
+  const current=chapters[index];
+  $("eyebrow").textContent=`שיעור ${index+1} מתוך ${chapters.length}`;
+  $("title").textContent=current.foundation.title;
+  $("intro").textContent=["מכירים את הבעיה ואת מי שמטפל בה.","בונים מקום לנתונים וכללים להזמנות.",
+    "נותנים למודל דרך מדויקת לקרוא ולחשב.","מחברים את המודל, הכלים והזיכרון.",
+    "מפרידים בין מה שציפינו לו למה שקרה.","מסבירים את המערכת במילים שלך."][index];
+  $("section").replaceChildren(...current.sections.map(({title},i)=>node("option",title,{value:i})));
+  $("deeper").open=false;
+  [...$("chapters").children].forEach((el,i)=>{
+    if(i===index)el.setAttribute("aria-current","page");else el.removeAttribute("aria-current");
+  });
+  $("core").replaceChildren(foundationView(current.foundation.text));
+  coreLesson(index,current);
+  showSubject(0);
+  $("prev").disabled=index===0;
+  $("next").disabled=index===chapters.length-1;
   updateProgress();
   if(focus){$("title").focus({preventScroll:true});window.scrollTo(0,0);}
 }
 chapters.forEach(({title},i)=>{
   const control=button("",()=>open(i));
-  control.append(node("span",String(i),{class:"badge","aria-hidden":"true"}),node("span",title));
+  control.append(node("span",String(i+1),{class:"badge","aria-hidden":"true"}),node("span",chapters[i].foundation.title));
   $("chapters").append(control);
 });
-$("section").onchange=()=>open(chapter,Number($("section").value),false);
-$("next").onclick=()=>subject+1<chapters[chapter].sections.length?open(chapter,subject+1):open(chapter+1);
-$("prev").onclick=()=>subject>0?open(chapter,subject-1):open(chapter-1,chapters[chapter-1].sections.length-1);
+$("section").onchange=()=>showSubject(Number($("section").value));
+$("next").onclick=()=>open(chapter+1);
+$("prev").onclick=()=>open(chapter-1);
 $("done").onclick=()=>{
-  const key=chapter+":"+subject;
-  if(complete.has(key))complete.delete(key);else complete.add(key);
+  if(complete.has(chapter))complete.delete(chapter);else complete.add(chapter);
   updateProgress();
 };
-open(0,0,false);
+open(0,false);

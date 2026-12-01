@@ -83,7 +83,6 @@ class AcademyTests(unittest.TestCase):
         self.assertEqual(cell["outputs"], [])
         self.assertIsNone(cell["execution_count"])
         tree = ast.parse("".join(cell["source"]))
-        self.assertEqual(len(tree.body), 2)
         self.assertEqual(tree.body[0].module, "IPython.display")
         class Frame(HTMLParser):
             page = None
@@ -91,7 +90,7 @@ class AcademyTests(unittest.TestCase):
                 if tag == "iframe":
                     self.page = dict(attrs)["srcdoc"]
         frame = Frame()
-        frame.feed(ast.literal_eval(tree.body[1].value.args[0].args[0]))
+        frame.feed(ast.literal_eval(tree.body[-1].value.args[0].args[0]))
         self.assertEqual(frame.page, BUILD["build_page"](self.content))
         self.assertNotRegex(frame.page, r"<script\s+src=|fetch\(|XMLHttpRequest|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|sb_secret_[\w-]{12,}")
 

@@ -2,11 +2,14 @@
 
 import argparse
 import ast
+import base64
 from html import escape
 import json
 from pathlib import Path
 import re
 import runpy
+import subprocess
+import zlib
 
 ROOT = Path(__file__).resolve().parent
 DEST = ROOT / "inventory_agent_academy.ipynb"
@@ -629,20 +632,61 @@ def build_page(content=None):
         content = load_content()
     def asset(name):
         return (ROOT / "academy" / name).read_text(encoding="utf-8-sig")
-    data = json.dumps(browser_lessons(content), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    script = asset("app.js")
+    chapters = browser_lessons(content)
+    foundation = json.loads(asset("foundation.json"))
+    for chapter, (title, text) in zip(chapters, foundation, strict=True):
+        chapter["foundation"] = {"title": title, "text": text}
+    data = json.dumps(chapters, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    script = asset("app.js") + "\n" + asset("tutor_ui.js")
     if "</script" in script.lower():
         raise ValueError("Unsafe inline script")
     return asset("app.html").replace("/*__CSS__*/", asset("app.css")).replace(
         "/*__DATA__*/", data).replace("/*__JS__*/", script)
 
 
+def knowledge_base(content):
+    loader = runpy.run_path(str(ROOT / "academy" / "source_map.py"))
+    baseline = loader["BASELINE"]
+    paths = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", baseline],
+                                    cwd=ROOT.parent, text=True).splitlines()
+    sources = {path: loader["original"](path) for path in paths}
+    pages = (ROOT / "academy" / "assignment.txt").read_text(encoding="utf-8").split("\f")
+    for index, page in enumerate(pages, 1):
+        sources[f"student-instructions.pdf · עמוד {index}"] = page.strip()
+    for name in ("foundation.json", "seminar.py", "curriculum.json", "interactive_content.py", "tutoring.py"):
+        text = (ROOT / "academy" / name).read_text(encoding="utf-8-sig")
+        if name.endswith(".json"):
+            text = "\n".join(text.splitlines()).replace("\\n", "\n")
+        sources[f"bonus/academy/{name}"] = text
+    sources["bonus/learning_objectives.md"] = build_matrix(content)
+    return sources
+
+
+def build_host(content=None):
+    frame = ('<iframe id="inventory-academy-frame" title="האקדמיה לסוכן המלאי" '
+             'sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" '
+             'style="width:100%;height:970px;border:0;border-radius:14px" srcdoc="' +
+             escape(build_page(content), quote=True) + '"></iframe>')
+    bridge = (ROOT / "academy" / "tutor_bridge.js").read_text(encoding="utf-8-sig")
+    return frame + "<script>" + bridge + "</script>"
+
+
 def build_notebook(content=None):
-    page = build_page(content)
-    frame = ('<iframe title="האקדמיה לסוכן המלאי" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" '
-             'style="width:100%;height:970px;border:0;border-radius:14px" srcdoc="' + escape(page, quote=True) + '"></iframe>')
-    launch = code("#@title פתיחת האקדמיה\nfrom IPython.display import HTML, display\n"
-                  f"display(HTML({frame!r}))\n", "launch")
+    if content is None:
+        content = load_content()
+    data = json.dumps(knowledge_base(content), ensure_ascii=False).encode()
+    packed = base64.b85encode(zlib.compress(data, 9)).decode()
+    tutor = (ROOT / "academy" / "tutor.py").read_text(encoding="utf-8-sig")
+    launch = code("#@title פתיחת האקדמיה\nfrom IPython.display import HTML, JSON, display\n"
+                  "from base64 import b85decode\nfrom zlib import decompress\n\n" + tutor + "\n"
+                  f"_source_bundle = {packed!r}\n"
+                  "_academy_tutor = PrivateTutor(json.loads(decompress(b85decode(_source_bundle))))\n"
+                  "def _academy_callback(action, question='', context=None):\n"
+                  "    return JSON(_academy_tutor.handle(action, question, context))\n"
+                  "try:\n    from google.colab import output as _colab_output\n"
+                  "except ImportError:\n    pass\n"
+                  "else:\n    _colab_output.register_callback('inventory_academy.tutor', _academy_callback)\n"
+                  f"display(HTML({build_host(content)!r}))\n", "launch")
     intro = markdown(rtl(VISUAL["tutor_label"]("סוכן המלאי") + VISUAL["tutor_title"]("לומדות את הסוכן שבנינו", 1) +
                          paragraph("הריצי את התא פתיחת האקדמיה. כל השיעורים, הקוד והפעילויות יופיעו בתוצאה אחת.")))
     return {"cells": [intro, launch], "metadata": {"colab": {"name": DEST.name},
@@ -710,6 +754,10 @@ def build_matrix(content):
         for name, setup, expected, evidence, *rest in cases:
             rows.append(row([f"{index} · איך בדקנו שהכול עובד? · {name}", setup, link(refs[name]),
                              expected + " " + evidence, "חיזוי, חשיפת תוצאה וקריאת קוד הבדיקה המקורי"]))
+    rows.append(row(["כל ששת השיעורים · המורה הפרטי", "הסבר מבוסס מקור של היישום, הבדיקות והתרחישים",
+                     "כל קובצי הקומיט המקורי, תשעת עמודי ההנחיות ותוכן האקדמיה",
+                     "איתור מקומי לפי קובץ, שורה ומונחים; רק קטעים רלוונטיים מצורפים לשאלה.",
+                     "שאלה חופשית, שאלת המשך וכפתור ליד קטע קוד. המורה מיועד לקריאה והסבר."]))
     for ref in content["extra_refs"]:
         if not any(ref["symbol"] == f"inventory.{name}" for name, *_ in TABLES):
             chapter = 1 if ref["file"].endswith(".sql") or "concurrent" in ref["symbol"] else (
@@ -724,10 +772,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--html", type=Path)
+    parser.add_argument("--host", type=Path)
     args = parser.parse_args()
     content = load_content()
     if args.html:
         args.html.write_text(build_page(content), encoding="utf-8")
+        return
+    if args.host:
+        args.host.write_text(build_host(content), encoding="utf-8")
         return
     for path, generated in {DEST: json.dumps(build_notebook(content), indent=2, ensure_ascii=False) + "\n",
                             MATRIX: build_matrix(content)}.items():

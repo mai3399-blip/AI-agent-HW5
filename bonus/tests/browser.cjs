@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {pathToFileURL} = require("node:url");
 const assert = require("node:assert/strict");
+const {execFileSync} = require("node:child_process");
 const {chromium} = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
 async function main() {
@@ -14,9 +15,25 @@ async function main() {
     const errors=[], requests=[];
     page.on("pageerror",error=>errors.push(error.message));
     await page.route("http**/*",route=>{requests.push(route.request().url());return route.abort();});
-    const escaped=html.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+    assert.match(html,/inventory-academy-frame/);
     const wrapper=process.argv[2]+".preview.html";
-    fs.writeFileSync(wrapper,'<style>body{margin:0}iframe{width:100%;height:1050px;border:0}</style><iframe title="academy" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcdoc="'+escaped+'"></iframe>');
+    fs.writeFileSync(wrapper,'<style>body{margin:0}</style>'+html);
+    const verifiedLine=execFileSync("git",["show","72198544941cfc6befe877170e667f71c4712556:inventory_service.py"],
+      {encoding:"utf8"}).split(/\r?\n/)[268];
+    await page.addInitScript(line => {
+      if(window!==window.top) return;
+      window.tutorProbe={calls:[],mode:"missing",hold:true,release:null};
+      window.google={colab:{kernel:{invokeFunction:async (name,args)=>{
+        const probe=window.tutorProbe;
+        probe.calls.push({name,args});
+        if(probe.hold) await new Promise(resolve=>{probe.release=resolve;});
+        const [action]=args;
+        const result=action==="reset"?{reset:true}:probe.mode==="missing"?{error:"חסרים Colab Secrets"}:
+          {answer:"תשובת בדיקה מדומה: כאן הכלי מחשב את אומדן הביקוש [S1].",
+            sources:[{id:"S1",file:"inventory_service.py",first:269,last:269,text:line}]};
+        return {data:{"application/json":result}};
+      }}}};
+    },verifiedLine);
     await page.goto(pathToFileURL(wrapper).href);
     const frame=page.frameLocator("iframe");
     const screenshot=async name=>{
@@ -37,18 +54,36 @@ async function main() {
     };
     const open=async(chapter,kind,match)=>{
       await nav.nth(chapter).click();
+      await frame.locator("#deeper > summary").click();
       const [index,part]=find(chapter,kind,match);
       await frame.locator("#section").selectOption(String(index));
       if(part>=0) await frame.locator("[data-parts] > .offset > .controls > button").nth(part).click();
-      return frame.locator('[data-activity="'+kind+'"]').first();
+      return frame.locator('#lesson [data-activity="'+kind+'"]').first();
     };
-    await frame.getByRole("heading",{name:"מה אנחנו בונים?",level:1,exact:true}).waitFor();
-    await frame.getByRole("heading",{name:"למה צריך סוכן?",exact:true}).waitFor();
+    await frame.getByRole("heading",{name:"מה אנחנו בכלל בונים?",level:1,exact:true}).waitFor();
+    await frame.locator("#core").getByText(/אנחנו בונים סוכן AI עבור עסק שמוכר ציוד משרדי/).waitFor();
     await screenshot("01-introduction");
     await frame.locator("#done").click();
     assert.match(await frame.locator("#progress-text").textContent(),/1 מתוך/);
     await frame.locator("#next").click();
     await frame.locator("#prev").click();
+    assert.equal(await frame.locator("#done").getAttribute("aria-pressed"),"true");
+    assert.equal(await frame.locator("#progress").getAttribute("max"),"6");
+    await frame.locator("#tutor-open").click();
+    assert.deepEqual(await page.evaluate(()=>window.tutorProbe.calls),[]);
+    await frame.locator("#tutor-question").fill("מה זה RPC?");
+    await frame.locator("#tutor-send").click();
+    try {
+      await frame.locator("#tutor-status").filter({hasText:/מכינה תשובה/}).waitFor({timeout:5000});
+    } catch(error) {
+      console.error("Tutor smoke test:",await frame.locator("#tutor-status").innerText(),
+        await page.evaluate(()=>window.tutorProbe?.calls),errors);
+      throw error;
+    }
+    await page.waitForFunction(()=>typeof window.tutorProbe.release==="function");
+    await page.evaluate(()=>{window.tutorProbe.hold=false;window.tutorProbe.release();});
+    await frame.locator("#tutor-status").filter({hasText:/חסרים Colab Secrets/}).waitFor();
+    await frame.locator("#tutor-close").click();
     assert.equal(await frame.locator("#done").getAttribute("aria-pressed"),"true");
 
     let section=await open(0,"technology_lesson");
@@ -90,7 +125,7 @@ async function main() {
     await section.getByRole("button",{name:"שורה 13",exact:true}).click();
     assert.match(await section.locator(".source-line.active").textContent(),/cap/);
     await section.getByRole("button",{name:"check (daily_units >= 0)",exact:true}).click();
-    const lab=frame.locator('[data-activity="local_experiment"]').first();
+    const lab=frame.locator('#lesson [data-activity="local_experiment"]').first();
     await lab.getByRole("spinbutton").fill("-5");
     await lab.getByRole("status").getByText("נדחה: ביקוש יומי שלילי.").waitFor();
     await lab.getByRole("spinbutton").fill("20");
@@ -122,6 +157,26 @@ async function main() {
     assert.equal(await section.locator("pre").evaluate(el=>getComputedStyle(el).direction),"ltr");
     await section.getByText("מספר שורה בקובץ המקורי",{exact:true}).waitFor();
     await screenshot("06-python-tool");
+    await page.evaluate(()=>{window.tutorProbe.mode="answer";});
+    await section.getByRole("button",{name:"שאלו את המורה על הקוד הזה"}).click();
+    await frame.locator("#tutor-context").getByText(/inventory_service.py/).waitFor();
+    await frame.locator("#tutor-send").click();
+    await frame.locator("#tutor-log").getByText("תשובת בדיקה מדומה: כאן הכלי מחשב את אומדן הביקוש [S1].",{exact:true}).waitFor();
+    const first=await page.evaluate(()=>window.tutorProbe.calls.at(-1));
+    assert.equal(first.name,"inventory_academy.tutor");
+    assert.equal(first.args[2].file,"inventory_service.py");
+    assert.equal(first.args[2].chapter,"פרומפט 2: הכלים");
+    await frame.locator("#tutor-log summary").click();
+    assert.equal(await frame.locator("#tutor-log pre").getAttribute("dir"),"ltr");
+    await frame.locator("#tutor-question").fill("לא הבנתי, תסבירי בפשטות");
+    await frame.locator("#tutor-send").click();
+    await frame.locator("#tutor-log .tutor-turn").nth(4).waitFor();
+    await screenshot("13-tutor-mocked");
+    await frame.locator("#tutor-reset").click();
+    await frame.locator("#tutor-status").filter({hasText:"השיחה נוקתה."}).waitFor();
+    assert.equal(await frame.locator("#tutor-log .tutor-turn").count(),0);
+    await frame.locator("#tutor-close").click();
+    await section.getByRole("button",{name:"עקבי אחר הקוד"}).waitFor();
     section=await open(3,"trace_lesson");
     await section.getByRole("button",{name:"▶ ניגון"}).click();
     await section.getByText("2 / 9",{exact:true}).waitFor({timeout:7000});
@@ -148,7 +203,7 @@ async function main() {
 
     section=await open(5,"question",block=>block.args[2]==="inventory_create_draft");
     // The section may include another quiz; select by the original prompt.
-    section=frame.locator('[data-activity="question"]').filter({hasText:"חפשי בפרק 1 את שם"});
+    section=frame.locator('#lesson [data-activity="question"]').filter({hasText:"חפשי בפרק 1 את שם"});
     await section.getByRole("textbox").fill("לא בטוחה");
     await section.getByRole("button",{name:"בדיקה",exact:true}).click();
     await section.getByRole("status").getByText("כדאי לבדוק שוב.",{exact:true}).waitFor();
@@ -159,6 +214,7 @@ async function main() {
     let sections=0;
     for(const [chapter,entry] of data.entries()) {
       await nav.nth(chapter).click();
+      await frame.locator("#deeper > summary").click();
       for(const [index] of entry.sections.entries()) {
         await frame.locator("#section").selectOption(String(index));
         assert.ok((await frame.locator("#lesson").textContent()).trim());
@@ -175,7 +231,7 @@ async function main() {
     assert.ok(await frame.locator("html").evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Mobile viewport overflows");
     assert.deepEqual(errors,[]);
     assert.deepEqual(requests,[]);
-    console.log(`Chrome passed: six chapters, ${sections} guided sections and all optional parts, lesson and test interactions, mobile layout and twelve captures.`);
+    console.log(`Chrome passed: six lessons, ${sections} optional sections, mock Colab tutor bridge, mobile layout and thirteen captures.`);
   } finally {
     await browser.close();
   }
