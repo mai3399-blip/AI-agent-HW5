@@ -13,6 +13,7 @@ DEST = ROOT / "inventory_agent_academy.ipynb"
 MATRIX = ROOT / "learning_objectives.md"
 LESSON = runpy.run_path(str(ROOT / "academy" / "seminar.py"))
 INTERACTIVE = runpy.run_path(str(ROOT / "academy" / "interactive_content.py"))
+TUTOR = runpy.run_path(str(ROOT / "academy" / "tutoring.py"))
 VISUAL = runpy.run_path(str(ROOT / "academy" / "visual.py"))
 TABLES = LESSON["TABLES"]
 EXTRA_REFS = [
@@ -51,7 +52,11 @@ def load_content():
     sources = ROOT / "academy"
     load = runpy.run_path(str(sources / "source_map.py"))
     extract = runpy.run_path(str(sources / "fixtures.py"))["fixture_snapshot"]
-    content = load["curriculum"](ROOT, EXTRA_REFS)
+    keys = {path: key for key, path in load["FILES"].items()}
+    tests = [(keys[path], name, first, last, focus)
+             for cases in TUTOR["TESTS"].values()
+             for name, _, _, _, path, first, last, focus, _ in cases]
+    content = load["curriculum"](ROOT, [*EXTRA_REFS, *tests])
     content["fixtures"] = extract(load["original"](load["FILES"]["sql"]))
     return content
 
@@ -156,7 +161,9 @@ def traced_study(card):
             annotations = (ref["note"] or card["body"], f'השורה "{focus}" שייכת ל־{ref["symbol"]}. {card["calls"]}',
                            card["answer"])
         action, syntax, impact = annotations
-        entries.append((f'{ref["focus"]} · {ref["symbol"]}', location(ref), snippet, action,
+        title = action.split(".")[0] if has_counterfactual else (
+            "עקבי אחר הפעולה" if len(card["sources"]) == 1 else f"הסבר שלב {len(entries) + 1}")
+        entries.append((title, location(ref), snippet, action,
                         syntax, card["requirement"], impact, has_counterfactual))
     return interaction("קריאת קוד מודרכת", "guided-code", "code_lesson", entries)
 
@@ -587,6 +594,33 @@ def browser_lessons(content):
                 block["ref"] = metadata["original"]
         if block.get("html", True):
             chapter["sections"][-1]["blocks"].append(block)
+    refs = {ref["symbol"]: ref for ref in content["extra_refs"]}
+    for index, (chapter, track) in enumerate(zip(chapters, TUTOR["TRACK"], strict=True)):
+        original = chapter["sections"]
+        covered = [i for _, indices in track for i in indices]
+        if sorted(covered) != list(range(len(original))):
+            raise ValueError(f"The guided path must retain every topic in chapter {index}")
+        sections = [{"title": title, "blocks": [], "parts": [
+            original[i] for i in indices if original[i]["blocks"]
+        ]} for title, indices in track]
+        if index == 0:
+            sections[0]["blocks"].append({"kind": "tutor_cards", "args": [TUTOR["INTRO"]]})
+            sections[1]["blocks"].append({"kind": "stage_journey", "args": [TUTOR["STAGES"], None]})
+            sections[2]["blocks"].append({"kind": "technology_lesson", "args": [TUTOR["TECHNOLOGIES"]]})
+            sections[3]["blocks"].append({"kind": "paper_intro", "args": [
+                data_with_messages(content["fixtures"]), TUTOR["FIELDS"]
+            ]})
+        if index in TUTOR["TESTS"]:
+            sections[0]["blocks"].append({"kind": "stage_journey", "args": [TUTOR["STAGES"], index - 1]})
+            cases = []
+            for case, prediction in zip(TUTOR["TESTS"][index], TUTOR["PREDICTIONS"][index], strict=True):
+                name, setup, expected, evidence, _, _, _, _, simulation = case
+                ref = refs[name]
+                cases.append([name, setup, expected, evidence, location(ref), raw_ref(ref), simulation, prediction])
+            sections.append({"title": "איך בדקנו שהכול עובד?", "blocks": [
+                {"kind": "test_lab", "args": [index, cases]}
+            ], "parts": []})
+        chapter["sections"] = sections
     return chapters
 
 
@@ -671,6 +705,11 @@ def build_matrix(content):
              "האילוצים בודקים קלט ומצב שנשמר; הערכים בניסוי מקומיים.",
              "שינוי ביקוש, כמויות, יתרה וכמות בניסיון חוזר"]),
     ])
+    for index, cases in TUTOR["TESTS"].items():
+        refs = {ref["symbol"]: ref for ref in content["extra_refs"]}
+        for name, setup, expected, evidence, *rest in cases:
+            rows.append(row([f"{index} · איך בדקנו שהכול עובד? · {name}", setup, link(refs[name]),
+                             expected + " " + evidence, "חיזוי, חשיפת תוצאה וקריאת קוד הבדיקה המקורי"]))
     for ref in content["extra_refs"]:
         if not any(ref["symbol"] == f"inventory.{name}" for name, *_ in TABLES):
             chapter = 1 if ref["file"].endswith(".sql") or "concurrent" in ref["symbol"] else (

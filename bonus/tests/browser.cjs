@@ -25,18 +25,25 @@ async function main() {
     const nav=frame.locator("#chapters button");
     assert.equal(await nav.count(),6);
     const data=await frame.locator("#lesson-data").evaluate(el=>JSON.parse(el.textContent));
+    assert.deepEqual(data.map(chapter=>chapter.sections.length),[4,6,6,5,6,4]);
     const find=(chapter,kind,match=()=>true)=>{
-      const i=data[chapter].sections.findIndex(section=>section.blocks.some(block=>block.kind===kind&&match(block)));
-      assert.notEqual(i,-1,kind);
-      return i;
+      const matches=block=>block.kind===kind&&match(block);
+      for(const [index,section] of data[chapter].sections.entries()) {
+        if(section.blocks.some(matches)) return [index,-1];
+        const part=section.parts.findIndex(item=>item.blocks.some(matches));
+        if(part>=0) return [index,part];
+      }
+      assert.fail("Missing lesson: "+kind);
     };
     const open=async(chapter,kind,match)=>{
       await nav.nth(chapter).click();
-      const index=find(chapter,kind,match);
+      const [index,part]=find(chapter,kind,match);
       await frame.locator("#section").selectOption(String(index));
+      if(part>=0) await frame.locator("[data-parts] > .offset > .controls > button").nth(part).click();
       return frame.locator('[data-activity="'+kind+'"]').first();
     };
-    await frame.getByRole("heading",{name:"מה אנחנו בונים?",exact:true}).waitFor();
+    await frame.getByRole("heading",{name:"מה אנחנו בונים?",level:1,exact:true}).waitFor();
+    await frame.getByRole("heading",{name:"למה צריך סוכן?",exact:true}).waitFor();
     await screenshot("01-introduction");
     await frame.locator("#done").click();
     assert.match(await frame.locator("#progress-text").textContent(),/1 מתוך/);
@@ -44,10 +51,27 @@ async function main() {
     await frame.locator("#prev").click();
     assert.equal(await frame.locator("#done").getAttribute("aria-pressed"),"true");
 
-    let section=await open(0,"architecture");
+    let section=await open(0,"technology_lesson");
+    for(const title of ["מודל השפה · LLM","כלי Python","LangGraph","Supabase ו־PostgreSQL"]) {
+      await section.getByRole("button",{name:title,exact:true}).click();
+      assert.equal(await section.locator(".node.active").textContent(),title);
+    }
+    for(let chapter=1;chapter<=4;chapter++){
+      section=await open(chapter,"stage_journey");
+      await section.getByRole("heading",{name:"מה כבר יש לנו?"}).waitFor();
+      await section.getByRole("heading",{name:"מה שמרנו כתוצר?"}).waitFor();
+    }
+    await screenshot("11-prompt-overview");
+    section=await open(0,"architecture");
     await section.getByRole("button",{name:"PostgreSQL",exact:true}).click();
     assert.equal(await section.locator('[aria-current="step"]').first().textContent(),"PostgreSQL");
     await screenshot("02-architecture");
+    section=await open(0,"paper_intro");
+    await section.getByRole("button",{name:"מלאי ביטחון · 40",exact:true}).click();
+    await section.getByText(/כמות שרוצים לשמור ככרית/).waitFor();
+    await section.getByRole("slider").fill("7");
+    await section.getByText(/ירדנו מתחת לכרית הביטחון/).waitFor();
+    await screenshot("12-guided-paper");
     section=await open(0,"data_explorer");
     await section.getByLabel("מוצר",{exact:true}).selectOption("PEN-BLU");
     await section.getByLabel("תרחיש",{exact:true}).selectOption("anomaly");
@@ -75,11 +99,28 @@ async function main() {
     section=await open(1,"lifecycle");
     await section.getByRole("button",{name:"התקבלה",exact:true}).click();
     await section.getByText("340",{exact:true}).waitFor();
+    section=await open(1,"test_lab");
+    await section.getByRole("button",{name:"שתי הזמנות של 700",exact:true}).click();
+    await section.getByLabel("מה צפוי לקרות?").selectOption("limit");
+    await section.getByRole("button",{name:"הדגימי את שתי הבקשות"}).click();
+    await section.getByText(/1,400 גדול מ־1,200/).waitFor();
+    await section.getByText("איפה בודקים בקוד?",{exact:true}).click();
+    assert.match(await section.locator("pre").textContent(),/split-two/);
+    await screenshot("10-test-walkthrough");
+    await section.getByLabel("יחידות בבקשה השנייה").fill("500");
+    await section.getByRole("button",{name:"הדגימי את שתי הבקשות"}).click();
+    await section.getByText(/לא עוברת את הגבול/).waitFor();
+    for(let chapter=2;chapter<=4;chapter++){
+      section=await open(chapter,"test_lab");
+      await section.getByRole("button",{name:"חשפי תוצאה",exact:true}).click();
+      await section.getByRole("heading",{name:"מה ידוע מהבדיקה המקורית?"}).waitFor();
+    }
 
     section=await open(2,"tool_lesson",block=>block.args[0]==="estimate_demand");
     await section.getByRole("button",{name:"עקבי אחר הקוד"}).click();
     assert.match(await section.locator("pre").textContent(),/def estimate_demand/);
     assert.equal(await section.locator("pre").evaluate(el=>getComputedStyle(el).direction),"ltr");
+    await section.getByText("מספר שורה בקובץ המקורי",{exact:true}).waitFor();
     await screenshot("06-python-tool");
     section=await open(3,"trace_lesson");
     await section.getByRole("button",{name:"▶ ניגון"}).click();
@@ -121,6 +162,11 @@ async function main() {
       for(const [index] of entry.sections.entries()) {
         await frame.locator("#section").selectOption(String(index));
         assert.ok((await frame.locator("#lesson").textContent()).trim());
+        const parts=frame.locator("[data-parts] > .offset > .controls > button");
+        for(let part=0;part<await parts.count();part++){
+          await parts.nth(part).click();
+          assert.ok((await frame.locator(".lesson-parts").textContent()).trim());
+        }
         sections++;
       }
     }
@@ -129,7 +175,7 @@ async function main() {
     assert.ok(await frame.locator("html").evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Mobile viewport overflows");
     assert.deepEqual(errors,[]);
     assert.deepEqual(requests,[]);
-    console.log(`Chrome passed: six chapters, ${sections} topics, interactive controls, mobile layout and nine captures.`);
+    console.log(`Chrome passed: six chapters, ${sections} guided sections and all optional parts, lesson and test interactions, mobile layout and twelve captures.`);
   } finally {
     await browser.close();
   }

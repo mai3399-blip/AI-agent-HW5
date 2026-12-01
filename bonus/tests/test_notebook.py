@@ -95,6 +95,25 @@ class AcademyTests(unittest.TestCase):
         self.assertEqual(frame.page, BUILD["build_page"](self.content))
         self.assertNotRegex(frame.page, r"<script\s+src=|fetch\(|XMLHttpRequest|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|sb_secret_[\w-]{12,}")
 
+    def test_guided_path_keeps_all_activities_and_test_excerpts(self):
+        chapters = BUILD["browser_lessons"](self.content)
+        self.assertEqual([len(chapter["sections"]) for chapter in chapters], [4, 6, 6, 5, 6, 4])
+        activities = []
+        for chapter in chapters:
+            for section in chapter["sections"]:
+                activities.extend(section["blocks"])
+                for part in section["parts"]:
+                    activities.extend(part["blocks"])
+        for name, count in {"tool_lesson": 13, "scenario_lesson": 5, "review_check": 9, "test_lab": 4}.items():
+            self.assertEqual(sum(item["kind"] == name for item in activities), count)
+        cases = [case for item in activities if item["kind"] == "test_lab" for case in item["args"][1]]
+        self.assertEqual(len(cases), 15)
+        for name, _, _, _, location, (text, first, highlight), _, _ in cases:
+            path, _, focus = location.split(" · ", 1)[0].rpartition(":")
+            self.assertEqual(highlight, int(focus))
+            lines = text.splitlines()
+            self.assertEqual(lines, self.source(path)[first - 1:first - 1 + len(lines)], name)
+
     def test_chapters_in_order_and_no_stored_data_or_app(self):
         chapters = [cell["metadata"]["chapter_heading"] for cell in self.book["cells"]
                     if "chapter_heading" in cell["metadata"]]

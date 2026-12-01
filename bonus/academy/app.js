@@ -83,7 +83,18 @@ function flow(names, active) {
 }
 function snippet(location, [source, start, focus], onLine) {
   const output = box("offset");
-  if (location) output.append(node("div",location,{class:"location",dir:"ltr"}));
+  if (location) {
+    const match = /^([^:]+):(\d+) · (.+)$/.exec(location);
+    if (match) {
+      const ref = box("stats");
+      for (const [caption,value] of [["קובץ",match[1]],["פונקציה או חלק בקוד",match[3]],["מספר שורה בקובץ המקורי",match[2]]]) {
+        const item=box("stat");
+        item.append(node("small",caption),node("div",value,{class:"location",dir:"auto"}));
+        ref.append(item);
+      }
+      output.append(ref);
+    } else output.append(node("div",location,{class:"location",dir:"ltr"}));
+  }
   const pre = node("pre",undefined,{dir:"ltr",tabindex:"0"}), code = node("code");
   source.split("\n").forEach((text,index)=>{
     const number = start+index;
@@ -137,8 +148,105 @@ function animation(steps, render) {
 }
 const money = value => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(value);
 const grouped = value => new Intl.NumberFormat("en-US").format(value);
+const plainTopics = {
+  suppliers:"מי מוכר לנו?", products:"איך שומרים מוצר?", supplier_products:"איזה ספק מוכר איזה מוצר?",
+  price_breaks:"מתי המחיר יורד?", stock:"כמה יש במחסן?", sales_history:"מה נמכר בכל יום?",
+  supplier_messages:"מה הספק סיפר?", demo_state:"מה מצב ההרצה?", purchase_orders:"איך נשמרת הזמנה?",
+  po_lines:"מה כלול בהזמנה?", agent_decisions:"איך נשמר הנימוק?",
+  list_inventory:"מצב המלאי",get_sales_history:"מכירות קודמות",get_supplier_options:"הצעות ספקים",
+  get_supplier_messages:"הודעות ספקים",estimate_demand:"אומדן ביקוש",calculate_eoq:"כמות כלכלית להזמנה",
+  reorder_point:"מתי להזמין",predict_stockout:"מתי ייגמר המלאי",order_total_cost:"עלות כוללת",
+  plan_orders:"תכנון הזמנות",create_purchase_order:"שמירת טיוטה",send_purchase_order:"שליחת טיוטה",
+  log_decision:"תיעוד ההחלטה"
+};
 
 const activities = {
+  tutor_cards(entries) {
+    const panel=box("offset");
+    for(const [title,text] of entries)panel.append(h(title),p(text));
+    return panel;
+  },
+  technology_lesson(components) {
+    const panel=box("offset");
+    panel.append(h("ארבעה חברים לצוות אחד"),p("לחצי על רכיב ועקבי אחר האחריות שלו. אחר כך חברי את כל החלקים בבקשת הנייר."),
+      tabs(components.map((row,index)=>[row[0],index]),index=>{
+        const [name,role,note]=components[index], body=box("effect");
+        body.append(flow(components.map(row=>row[0]),[name]),h(role),p(note));
+        return body;
+      }));
+    return panel;
+  },
+  stage_journey(stages, selected) {
+    function show([name,before,build,deliver,verify],index) {
+      const panel=box("offset");
+      panel.append(h("שלב "+(index+1)+" · "+name));
+      for(const [caption,text] of [["מה כבר יש לנו?",before],["מה בנינו ולמה?",build],
+        ["מה שמרנו כתוצר?",deliver],["איך בדקנו ומה זה מאפשר בהמשך?",verify]]) panel.append(h(caption),p(text));
+      return panel;
+    }
+    return selected===null?tabs(stages.map(row=>[row[0],row]),show):show(stages[selected],selected);
+  },
+  paper_intro(fixtures, fields) {
+    const paper=fixtures.products.find(item=>item.sku==="paper");
+    const north=fixtures.offers.find(item=>item.sku==="paper"&&item.supplier==="north");
+    const desk=fixtures.suppliers.find(item=>item.code==="desk");
+    const values=[paper.stock,paper.daily,paper.safety,paper.cap,"North / West",money(north.price),"2 → 21 ימים",north.pack,north.moq,
+      money(desk.fee)+" · Desk",money(desk.shipping)+" · Desk",money(desk.free_at)+" · Desk","לפי הספק",
+      money(north.tier.price)+" מ־"+north.tier.threshold];
+    const panel=box("offset"), slider=node("input",undefined,{type:"range",min:0,max:10,value:0}), numbers=box("offset");
+    const update=()=>{
+      const days=Number(slider.value), remaining=Math.max(0,paper.stock-days*paper.daily);
+      numbers.replaceChildren(grid([["ימים שעברו",days],["נייר שנשאר",remaining],["מלאי ביטחון",paper.safety]]),
+        p(remaining<paper.safety?"ירדנו מתחת לכרית הביטחון.":remaining===paper.safety?
+          "הגענו בדיוק לכרית הביטחון.":"עדיין יש יותר מכרית הביטחון."));
+    };
+    slider.addEventListener("input",update);update();
+    panel.append(h("מתחילים עם נייר אחד"),p("בחנות יש מוצרים, ספקים, מלאי זמין ויומן מכירות לפי יום. הודעות הספקים מוסיפות הקשר. השעון המדומה מתחיל ב־1 במרץ, היעד 15 במרץ, ומכל הרכישות יחד מותר לשמור עד 20,000 דולר."),
+      p("לחצי על ערך כדי להבין מאיפה הוא מגיע ומתי משתמשים בו. עמלות Desk מובאות כדוגמה נפרדת מתנאי הנייר."),
+      tabs(Object.keys(fields).map((name,i)=>[name+" · "+values[i],name]),name=>{
+        const content=box("effect");
+        content.append(h(name),...fields[name].map(p));return content;
+      }),h("מה קורה אם נחכה?"),p("המחשה פשוטה של 20 יחידות ביום, בלי משלוחים ובלי שינוי בביקוש. זו אינה תחזית הסוכן."),
+      label("ימים מאז הפתיחה",slider),numbers,
+      p("בחוקר המלאי, בחרי מוצר כדי לשנות את הנתונים, ספק כדי לצמצם את ההצעות, חלון ימים כדי לשנות את הגרף, ותרחיש כדי לראות אילו מוצרים והודעות רלוונטיים."));
+    return panel;
+  },
+  test_lab(stage, cases) {
+    const wrap=box("offset");
+    wrap.append(p("בחרי בדיקה, קראי את המצב ההתחלתי ונסי לחזות מה יקרה. ההמחשה כאן מקומית; קוד הבדיקה המקורי מוצג לקריאה."),
+      p("בבדיקה המבודדת של המטלה תועדו 90 בדיקות שעברו. התרגול כאן לא מריץ אותן מחדש."),
+      tabs(cases.map(row=>[row[0],row]),([name,setup,expected,evidence,location,source,simulation,prediction],index)=>{
+        const panel=box("offset"), outcome=box("effect"), controls=box("controls");
+        const options=prediction?[[prediction[0],"pass"],[prediction[1],"other"]]:[];
+        if(index%2===0) options.reverse();
+        const prompt=simulation?[["בחרי תחזית",""],["שתיהן יישמרו","both"],
+          ["ראשונה תישמר, שנייה תידחה","limit"],["שתיהן יידחו","neither"]]:[["בחרי תחזית",""],...options];
+        const answer=select(prompt,()=>{});
+        const second=simulation?node("input",undefined,{type:"number",min:1,step:1,
+          value:simulation==="cap"?700:8580}):null;
+        const reveal=button(simulation?"הדגימי את שתי הבקשות":"חשפי תוצאה",()=>{
+          if(second&&(!second.validity.valid||second.value==="")) {
+            outcome.replaceChildren(p("הזיני מספר חיובי שלם."));return;
+          }
+          const value=second?Number(second.value):0;
+          const passes=simulation==="cap"?value+700<=1200:value<=8570;
+          const right=answer.value===(simulation?(passes?"both":"limit"):"pass");
+          outcome.replaceChildren(h(answer.value?(right?"נכון.":"בואי נבדוק את ההיגיון"):"מה הבדיקה מצפה לראות?"),
+            ...(simulation?[grid(simulation==="cap"?[["כבר שמור",700],["אחרי בקשה שנייה",700+value],["תקרה",1200]]:
+              [["הזמנה ראשונה","$11,430"],["נותר","$8,570"],["הזמנה שנייה",money(value)]]),
+              p(passes?"במודל המצומצם הבקשה לא עוברת את הגבול. שאר התנאים אינם נבדקים כאן.":
+                "במודל המצומצם הבקשה השנייה חורגת ולכן נדחית."),h("ועכשיו הבדיקה המקורית עם הקלט הקבוע")]:[]),
+            p(expected),h("מה ידוע מהבדיקה המקורית?"),p(evidence));
+        });
+        if(second) controls.append(label(simulation==="cap"?"יחידות בבקשה השנייה":"דולרים בבקשה השנייה",second));
+        controls.append(label("מה צפוי לקרות?",answer),reveal);
+        panel.append(h(name),h("איך מכינים ובודקים?"),p(setup),controls,outcome,
+          fold("איפה בודקים בקוד?",snippet(location,source)));
+        return panel;
+      }));
+    if(stage===4) wrap.append(p("תוצאות הרצה חיה מתארות מה קרה בחמש ההרצות. בדיקות SQL מבודדות מבררות מה המסד אוכף גם בלי מודל."));
+    return wrap;
+  },
   architecture(components, journey) {
     const wrap = box("offset"), names = Object.keys(components);
     wrap.append(h("איך בקשה הופכת לפעולה?"), tabs(names.map(name=>[name,name]),name=>{
@@ -293,7 +401,7 @@ const activities = {
         h("הודעות ספק · ראיות בלבד"),...(messages.length?messages.map(x=>fold(x.he,p(x.text))):[p("אין הודעה שמתאימה לסינון.")]));
     }
     filters.append(label("מוצר",product),label("ספק",supplier),label("ימי מכירות",window),label("תרחיש",scenario));
-    wrap.append(h("אילו נתונים יש לנו?"),p("מלאי ביטחון הוא כרית לעיכובים. תקרה מצטברת מגבילה כמה אפשר לשמור לאורך ההרצה."),filters,view);
+    wrap.append(h("העמקה בנתוני המחסן"),p("בחרי מוצר להשוואה, ספק לצמצום הצעות, חלון מכירות לגרף, ותרחיש לסינון הודעות ומוצרים פעילים."),filters,view);
     show();return wrap;
   },
   local_experiment(kind, defs, facts, explanation, location, source) {
@@ -382,17 +490,15 @@ function open(index,sub=0,focus=true) {
     if(i===index)el.setAttribute("aria-current","page");else el.removeAttribute("aria-current");
   });
   $("lesson").replaceChildren(node("h2",section.title),...section.blocks.map(blockView));
-  if(index===0&&sub===0) {
-    const home=box("card"), choices=box("controls");
-    const targets=[["עקבי אחרי בקשה", "architecture"],["פתחי את חוקר הנתונים","data_explorer"]];
-    for(const [label,kind] of targets) {
-      const i=current.sections.findIndex(entry=>entry.blocks.some(block=>block.kind===kind));
-      choices.append(button(label,()=>open(0,i)));
-    }
-    choices.firstChild.className="primary";
-    home.append(h("של מי ההחלטה?"),p("ספק מודיע שמלאי הנייר יתעכב. נעקוב אחרי המודל שמבין את הבעיה, הכלים שמחשבים מה אפשר להזמין, והמסד שבודק אם ההזמנה חוקית."),
-      grid([["מוצרים",12],["ספקים",4],["הצעות",18],["רשומות מכירה","2,160"]]),choices);
-    $("lesson").append(home);
+  if(section.parts.length) {
+    const body=box("card");
+    body.dataset.parts="";
+    body.append(h(section.blocks.length?"להעמקה והדגמה":"בחרי היבט אחד כדי להתמקד בו"),
+      tabs(section.parts.map(part=>[plainTopics[part.title]||part.title,part]),part=>{
+        const view=box("lesson-parts");
+        view.append(...part.blocks.map(blockView));return view;
+      }));
+    $("lesson").append(body);
   }
   $("prev").disabled=chapter===0&&subject===0;
   $("next").disabled=chapter===chapters.length-1&&subject===current.sections.length-1;
