@@ -15,7 +15,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 
-LOCAL = {"inventory_service", "inventory_tools", "inventory_agent", "notebook_utilities", "build_notebook"}
+LOCAL = {"inventory_service", "inventory_tools", "inventory_agent", "notebook_utilities", "notebook_runner", "build_notebook"}
 
 
 class DenyLocalImports(importlib.abc.MetaPathFinder):
@@ -38,13 +38,19 @@ for index, cell in enumerate(notebook["cells"]):
     source = "".join(cell["source"])
     tags = cell["metadata"]["tags"]
     if "setup" in tags:
-        assert source.startswith("%pip install --quiet ")
-        assert all("==" in pin for pin in source.split()[3:])
+        import ast
+        assignments = {item.targets[0].id: ast.literal_eval(item.value)
+                       for item in ast.parse(source).body if isinstance(item, ast.Assign)}
+        assert assignments["supported_python"] == ((3, 12), (3, 13))
+        assert all("==" in pin for pin in assignments["pinned_dependencies"].splitlines() if pin.strip())
+        assert '"-r", str(lock_path)' in source
         continue
     compiled = compile(source, f"notebook cell {index}", "exec")
     if "inline-application" in tags:
         exec(compiled, app)
         inline_cells += 1
+    if "inline-runner" in tags:
+        exec(compiled, app)
 assert inline_cells == 3 and LOCAL.isdisjoint(sys.modules)
 session_source = next("".join(cell["source"]) for cell in notebook["cells"]
                       if "session" in cell["metadata"].get("tags", []))

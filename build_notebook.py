@@ -35,11 +35,12 @@ def build():
                       "execution_count": None, "outputs": [], "source": source.splitlines(True)})
 
     markdown("""
-        # Inventory agent · Stage 3
+        # Inventory Agent · Exercise 1
 
-        This notebook contains the entire application. Use a Python 3.12 Colab runtime.
-        Run setup and the three source cells, then open a session. Read each operator cell
-        before running it. Supplier actions are simulated.
+        This notebook contains the entire application. Use Colab's default Python 3.13
+        or Python 3.12. Run setup and the source cells, then open and validate a session.
+        Run All builds the panels without resetting or running a scenario. Use only one
+        notebook at a time per project. All supplier actions are simulated.
 
         In Colab Secrets, grant notebook access to `OPENAI_API_KEY`, `OPENAI_MODEL`,
         `SUPABASE_URL`, `SUPABASE_KEY`, and `SUPABASE_DB_URI`. The Supabase URL and
@@ -50,8 +51,24 @@ def build():
         The OpenAI preflight sends one small tool-calling request. Scenario turns also
         use the configured OpenAI model.
     """)
-    pins = (ROOT / "requirements.txt").read_text(encoding="utf-8-sig").splitlines()
-    code("%pip install --quiet " + " ".join(pin for pin in pins if pin and not pin.startswith("pytest==")), "setup")
+    lock = (ROOT / "requirements.lock").read_text(encoding="utf-8-sig")
+    code(f"""
+        import subprocess
+        import sys
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        supported_python = ((3, 12), (3, 13))
+        if sys.version_info[:2] not in supported_python:
+            raise RuntimeError("This notebook supports Python 3.12 and 3.13.")
+        pinned_dependencies = {lock!r}
+        with TemporaryDirectory() as workspace:
+            lock_path = Path(workspace) / "requirements.lock"
+            lock_path.write_text(pinned_dependencies, encoding="utf-8")
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet",
+                            "-r", str(lock_path)], check=True)
+        print("Inventory dependency lock installed on Python", sys.version.split()[0])
+    """, "setup")
     for title, filename in [
         ("Deterministic calculations and Supabase RPC service", "inventory_service.py"),
         ("The 13 strict model tools", "inventory_tools.py"),
@@ -59,6 +76,8 @@ def build():
     ]:
         markdown(f"## {title}")
         code(inline_source(filename), "inline-application")
+    markdown("## Operator controls and readable results")
+    code(inline_source("notebook_runner.py"), "inline-runner")
 
     markdown("""
         ## Open and validate a graph session
@@ -72,8 +91,8 @@ def build():
         from importlib.metadata import version
         from google.colab import userdata
 
-        if sys.version_info[:2] != (3, 12):
-            raise RuntimeError("Select a Python 3.12 Colab runtime.")
+        if sys.version_info[:2] not in ((3, 12), (3, 13)):
+            raise RuntimeError("Use Python 3.12 or 3.13.")
 
         def colab_secret(name):
             try:
@@ -87,6 +106,7 @@ def build():
         if globals().get("database_session") is not None:
             database_session.__exit__(None, None, None)
         database_session = None
+        runner = None
         for name in ("SUPABASE_URL", "SUPABASE_KEY"):
             os.environ[name] = colab_secret(name)
         for package in ("supabase", "pydantic", "langgraph", "langgraph-checkpoint-postgres"):
@@ -109,6 +129,9 @@ def build():
             raise RuntimeError("Could not open the inventory agent session. Verify project access.") from None
         database_session = session
         thread_id = None
+        runner = ScenarioRunner(graph, service, connection,
+                                secrets=[colab_secret(name) for name in
+                                         ("OPENAI_API_KEY", "SUPABASE_URL", "SUPABASE_KEY", "SUPABASE_DB_URI")])
         print("Inventory and checkpoint access verified. Model tool-calling probe passed.")
     """, "session")
 
@@ -116,16 +139,20 @@ def build():
         ## Reset a scenario and create a new thread
 
         This discards current demo orders and decisions and restores the selected fixture.
-        It leaves saved conversations intact. Set `reset_to` to one of the five scenario
-        names and run just this cell. Save the printed thread ID for later restoration.
+        It leaves saved conversations intact. Select a scenario and confirm replacement.
+        Save the printed thread ID for later restoration.
     """)
     code("""
-        reset_to = None  # disruption, anomaly, consolidation, budget, or injection
-        if reset_to is not None:
-            thread_id = reset_for_notebook(connection, reset_to)
-            print("Save this thread ID:", thread_id)
-        else:
-            print("Select a scenario to reset.")
+        if globals().get("runner") is not None:
+            import ipywidgets as widgets
+            reset_choice = widgets.Dropdown(options=list(SCENARIOS), description="Scenario")
+            confirm_reset = widgets.Checkbox(description="Replace active simulation", indent=False)
+            def reset_selected():
+                confirmed = confirm_reset.value
+                confirm_reset.value = False
+                thread = runner.reset(reset_choice.value, confirmed=confirmed)
+                return "<p>Save this thread ID:</p>" + _report_value(thread)
+            operator_panel([("Reset scenario", reset_selected)], reset_choice, confirm_reset)
     """, "reset")
 
     markdown("""
@@ -136,28 +163,26 @@ def build():
         A reset retires old threads for live inventory operations.
     """)
     code("""
-        restore_id = ""
-        if restore_id:
-            previous = read_thread(graph, restore_id)
-            if not previous:
-                raise ValueError("No saved messages found for that thread ID.")
-            thread_id = restore_id
-            print("Restored messages:", len(previous))
+        if globals().get("runner") is not None:
+            import ipywidgets as widgets
+            restore_id = widgets.Text(description="Thread ID")
+            operator_panel([("Restore conversation", lambda: _report_value(runner.restore(restore_id.value.strip())))],
+                           restore_id)
     """, "restore")
 
     markdown("""
-        ## Run the selected scenario
+        ## Run a scenario or all five scenarios
 
-        Set `run_scenario_prompt` to `True` to send the scenario's predefined request.
-        Disruption and consolidation explicitly request simulated replenishment. The other
-        prompts are analysis-only. Every AI message, tool call and tool result is streamed.
+        With the session open, select a scenario and confirm replacement of the active demo.
+        Run a single scenario or a sequential batch. Each reset creates a fresh thread, and
+        earlier reports stay available in this runtime. The batch stops on an incomplete
+        execution or a failed state inspection. Select a scenario and run number to inspect
+        its full trace later. Review qualitative checks against the trace and decision log.
+        Save the thread ID from the report before closing if you want to continue the conversation.
     """)
     code("""
-        run_scenario_prompt = False
-        if run_scenario_prompt:
-            scenario, _ = _thread_parts(thread_id)
-            request, replenishment_requested = SCENARIOS[scenario]
-            run_turn(graph, service, thread_id, request, allow_replenishment=replenishment_requested)
+        if globals().get("runner") is not None:
+            scenario_panel(runner)
     """, "scenario")
 
     markdown("""
@@ -177,10 +202,16 @@ def build():
         | Injection | Supplier text flagged as untrusted, a rationale logged, and zero orders. |
     """)
     code("""
-        if thread_id:
-            from pprint import pprint
-            pprint(scenario_outcomes(service, thread_id))
-            pprint(read_decisions_for_notebook(connection, thread_id))
+        if globals().get("runner") is not None:
+            def inspect_outcome():
+                snapshot = runner.inspect()
+                result = snapshot_html(snapshot)
+                if runner.thread_id and str(_thread_parts(runner.thread_id)[1]) == snapshot["run_id"]:
+                    result += "<h3>Original outcome checks</h3>" + _report_value(redact_evidence(
+                        {key: value for key, value in scenario_outcomes(service, runner.thread_id).items()
+                         if key != "orders"}, runner.secrets))
+                return result
+            operator_panel([("Inspect current outcomes", inspect_outcome)])
     """, "outcomes")
 
     markdown("""
@@ -190,11 +221,18 @@ def build():
         replenishment. Avoid resetting while continuing the conversation.
     """)
     code("""
-        follow_up = ""
-        follow_up_requests_replenishment = False
-        if follow_up:
-            run_turn(graph, service, thread_id, follow_up,
-                     allow_replenishment=follow_up_requests_replenishment)
+        if globals().get("runner") is not None:
+            import ipywidgets as widgets
+            follow_up = widgets.Textarea(description="Message")
+            replenish = widgets.Checkbox(description="Request simulated replenishment", indent=False)
+            def send_follow_up():
+                request, mode = follow_up.value.strip(), replenish.value
+                if not request:
+                    return "<p>Enter a message first.</p>"
+                follow_up.value, replenish.value = "", False
+                result = runner.follow_up(request, mode)
+                return "<h3>Turn status: " + result["status"] + "</h3>" + trace_html(result["trace"])
+            operator_panel([("Send follow-up", send_follow_up)], follow_up, replenish)
     """, "follow-up")
 
     markdown("""
@@ -205,21 +243,32 @@ def build():
         orders is safe and has no additional effect.
     """)
     code("""
-        advance_days = 0
-        if advance_days:
-            print("New simulated date:", advance_for_notebook(connection, thread_id, advance_days))
+        if globals().get("runner") is not None:
+            import ipywidgets as widgets
+            advance_days = widgets.BoundedIntText(value=0, min=0, max=366, description="Days")
+            def advance_selected():
+                days = advance_days.value
+                advance_days.value = 0
+                if not days:
+                    return "<p>Enter a positive number of days.</p>"
+                return "<h3>Clock advancement</h3>" + _report_value(runner.advance(days))
+            operator_panel([("Advance clock", advance_selected)], advance_days)
     """, "clock")
     code("""
-        receive_now = False
-        if receive_now:
-            print("Orders received:", receive_for_notebook(service, thread_id))
+        if globals().get("runner") is not None:
+            def receive_selected():
+                result = runner.receive()
+                return ("<h3>Receipt · " + result["status"] + "</h3><p>Orders received: "
+                        + str(result["received"]) + " (expected: " + str(result["expected"])
+                        + ")</p><h4>Before</h4>" + snapshot_html(result["before"])
+                        + "<h4>After</h4>" + snapshot_html(result["after"]))
+            operator_panel([("Receive due orders", receive_selected)])
     """, "receipt")
 
     markdown("""
         ## Close the graph session
 
-        Leave `close_session_now` set to `False` while using the graph, including when
-        running all cells. When finished, set it to `True` and run this cell deliberately.
+        Close only when finished. Running this cell displays a button without closing the session.
     """)
     code("""
         close_session_now = False
@@ -227,7 +276,39 @@ def build():
             database_session.__exit__(None, None, None)
             database_session = None
             print("Checkpoint connection closed.")
+        if globals().get("runner") is not None:
+            def close_graph_session():
+                global database_session
+                with runner.operation():
+                    database_session.__exit__(None, None, None)
+                    database_session = None
+                return "<p>Checkpoint connection closed.</p>"
+            operator_panel([("Close graph session", close_graph_session)])
     """, "close")
+
+    markdown("""
+        ## Additional demonstrations and evidence
+
+        For stock transitions, run Disruption, inspect the draft and send responses in the
+        trace, then inspect current outcomes. Advance the clock to the order's due date and
+        receive it. Compare stock before and after. Receive again to check for zero new receipts.
+        For conversation persistence, save a thread ID and a known reply. Restart the runtime,
+        open a session, and restore the exact same ID without resetting. Compare the saved reply.
+
+        Run repeat-safe draft/send, cumulative cap, concurrent budget, and rollback tests
+        separately against an explicitly configured, empty standalone TEST_DATABASE_URL.
+        Those tests must never target the homework Supabase project. See the README for commands
+        and the original recorded results. Quantity caps bound writes but cannot prove user intent.
+    """)
+    code("""
+        if globals().get("runner") is not None:
+            operator_panel([("Show demonstration evidence", lambda:
+                _table(("Demonstration", "Initial conditions", "Action", "Expected result", "Status here"),
+                       [(*row, "See observations below" if any(event["operation"] == row[0]
+                                                             for event in runner.demonstrations) else "NOT RUN")
+                        for row in DEMONSTRATIONS])
+                + _report_value(runner.demonstrations))])
+    """, "demonstrations")
 
     return {"cells": cells, "metadata": {
         "colab": {"name": DESTINATION.name},

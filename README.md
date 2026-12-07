@@ -32,7 +32,7 @@ Run the rollback-only [order checks](sanity_orders.sql) and [checkpoint and scen
 
 ## Stage 2 · Python tools
 
-Use Python 3.12. From this directory, install the pinned dependencies with `python -m pip install -r requirements.txt`. Configure `SUPABASE_URL` and `SUPABASE_KEY` in the environment or in Colab Secrets. The key must be authorized to call the exercise's service-role RPCs.
+Use Python 3.12 or 3.13. From this directory, install the pinned dependencies with `python -m pip install -r requirements.lock`. Configure `SUPABASE_URL` and `SUPABASE_KEY` in the environment or in Colab Secrets. The key must be authorized to call the exercise's service-role RPCs.
 
 ```python
 from inventory_service import InventoryService
@@ -57,12 +57,13 @@ Run `python -m pytest -q`. PostgreSQL integration tests require an explicitly co
 
 ## Stage 3 · Colab notebook
 
-Open `inventory_agent_colab.ipynb` in Colab with Python 3.12. The notebook installs pinned
-third-party packages and runs entirely from its inline cells. Configure the five Colab
+Open `inventory_agent_colab.ipynb` with the default Colab Python 3.13 runtime or Python 3.12.
+The notebook installs the same pinned application lock on both and runs entirely from
+its inline cells. Configure the five Colab
 Secrets listed in the notebook, including the selected project's SSL session-pooler URI
 on port 5432. The preflight makes a small OpenAI tool-calling request before scenario runs.
 
-Save the thread ID printed by a scenario reset. After a restart, open a new notebook
+Save the thread ID displayed by a reset or scenario report. After a restart, open a new notebook
 connection, skip reset, and restore that exact ID. Old conversations remain readable
 after a reset. Inventory turns require a thread for the current run. Close the notebook
 connection with the last cell when finished.
@@ -78,21 +79,29 @@ checkpoint connection. Both tests use a scripted model.
 Use one Colab notebook at a time for `inventory-agent-hw5`. Pause other runtimes for this
 project before a reset. All sending and receipts in this exercise are simulated.
 
-1. Open the cleared `inventory_agent_colab.ipynb` in a Python 3.12 Colab runtime. Load
+1. Open the cleared `inventory_agent_colab.ipynb` in the default Colab runtime. Load
    `OPENAI_API_KEY`, `OPENAI_MODEL`, `SUPABASE_URL`, `SUPABASE_KEY`, and
    `SUPABASE_DB_URI` from Colab Secrets. Use only the selected project's session pooler
    on port 5432 with `sslmode=require` or stronger.
-2. Run setup, the inline code cells, and **Open and validate a graph session**. Leave
-   **Close the graph session** disabled until finished. Session initialization must pass
+2. Run setup, the inline code cells, and **Open and validate a graph session**.
+   Session initialization must pass
    the inventory read, live tool-call preflight, and checkpoint schema/version checks.
-3. For each row below, set `reset_to` in **Reset a scenario and create a new thread**
-   to the scenario name. Run that cell once and save the new thread ID. Then enable and
-   run **Run the selected scenario** once. The notebook uses the English prompts in
-   `SCENARIOS`. Record the mode, observed tool calls and results, order status, logged
-   decision, and any failure using **Check the scenario outcome** before resetting again.
-4. Mark each check from evidence in the trace or database readback. Fields labeled
-   `reference` are calculations performed by the notebook, so use them to compare
-   with the recorded model output. Keep missing evidence and failed checks visible.
+   **Run All** renders controls and opens the session. It does not reset or submit scenarios.
+3. In **Run a scenario or all five scenarios**, select a scenario, check **Replace the
+   active simulation**, then click **Run selected scenario** or **Run all five scenarios**.
+   The batch runs in order and stops on an incomplete turn or inspection failure. Each
+   reset retires the active run and creates a unique thread. Close other notebooks first.
+   A session-level lock coordinates operators using this runner. Older notebooks do not
+   participate in that lock.
+4. Use **Show saved run** and **View complete trace** to review each captured attempt.
+   The result table computes database checks. Review the qualitative checks against the
+   trace, final reply and decision log, then record pass or fail using the review buttons.
+   Leave uncertain evidence at **NOT VERIFIED**. Reference calculations come from code and
+   are displayed separately from model output. Reports remain in the kernel until restart.
+   **Export sanitized report** saves a JSON file in the Colab Files pane.
+5. Use the separate reset, outcome, same-thread follow-up, advance, receipt, and close
+   cells for individual operations. For a receipt demonstration, run Disruption by itself
+   and finish the demonstration before starting a different scenario.
 
 | Scenario | Prompt intent | Observable acceptance checks | Discussion question |
 | --- | --- | --- | --- |
@@ -123,17 +132,31 @@ covers one input and the two stated cap cases.
 
 ### Local reproducibility and troubleshooting
 
-Use Python 3.12 and install `requirements.lock` into a clean local environment. It
-pins the direct and transitive versions used for verification. The self-contained
-Colab setup cell installs the pinned direct application dependencies. Run
+Use Python 3.12 or 3.13 and install `requirements.lock` into a clean local environment.
+The self-contained Colab setup cell embeds the same direct and transitive application pins.
+IPython and ipywidgets are provided by Colab. Run
 `python build_notebook.py --check` to verify the notebook matches its sources.
 Run `python -m pytest -q` for local checks. Set `TEST_DATABASE_URL` explicitly to an
 empty isolated PostgreSQL database for the integration suite. The hosted project is
 excluded from integration testing.
 
-- **Colab dependency warnings:** Start with a fresh Python 3.12 runtime and use the
-  notebook setup cell. If Colab requests a restart after installation, restart before
-  importing the application cells.
+The Academy is a separate bonus project. A repository-wide `python -m pytest -q`
+also discovers its tests. Install `nbformat==5.10.4` and `ipywidgets==8.1.8` in the
+local test environment for that full run. These supplement the test environment
+and are separate from the application lock. Run `python -m pytest -q tests` for
+Exercise 1 alone.
+
+- **Colab dependency warnings:** Colab's current images have newer LangChain and
+  LangGraph packages than this exercise's lock. Start in a clean notebook runtime and
+  use the setup cell before importing the agent. If Colab requests a session restart,
+  restart the session without deleting the runtime, then rerun setup and the source cells.
+  The notebook uses the pinned LangChain Core and OpenAI integration directly. An unrelated
+  preinstalled package can report a conflict without being used by the exercise.
+- **Widget display:** If the buttons do not render, the panel source defines the same
+  explicit Python operations. For example, `runner.inspect()` reads the current state,
+  and `display(HTML(scenario_html(runner.run("disruption", confirmed=True)[0])))` explicitly
+  replaces the demo and runs Disruption after you import `HTML` and `display` from
+  `IPython.display`. Only run a write when you intend to replace or change the active simulation.
 - **Checkpoint initialization:** Verify the Supabase session-pooler URI has port
   `5432` and an explicit SSL mode. Percent-encode the database password once.
 - **A turn stops or the connection closes:** Keep the exact thread ID. Reopen the

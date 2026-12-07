@@ -169,19 +169,29 @@ def build_graph(model, service: AgentInventoryService, saver):
 
 
 def run_turn(graph, service: AgentInventoryService, thread_id: str, user_text: str,
-             *, allow_replenishment: bool = False):
+             *, allow_replenishment: bool = False, on_event=None):
     """Stream every AI message, tool call and tool result for one user turn."""
     config = thread_config(thread_id, allow_replenishment)
     scenario, run_id = _thread_parts(thread_id)
+
+    def report(kind, content, **fields):
+        if on_event is not None:
+            on_event({"kind": kind, "content": content, **fields})
+        elif kind == "Tool result":
+            print(f"TOOL RESULT [{fields['name']} / {fields['call_id']}] {content}")
+        elif kind == "Tool call":
+            print(f"TOOL CALL [{fields['name']} / {fields['call_id']}] {content}")
+        elif kind != "User":
+            print(f"AGENT {content}" if kind == "Agent" else content)
     if isinstance(graph.checkpointer, PostgresSaver):
         connection = graph.checkpointer.conn
         if connection.closed or connection.broken:
-            print("Checkpoint connection is closed. Reopen the graph session and restore the same thread ID. No turn started.")
+            report("Error", "Checkpoint connection is closed. Reopen the graph session and restore the same thread ID. No turn started.")
             return False
         try:
             connection.execute("SELECT 1")
         except psycopg.Error:
-            print("Checkpoint connection check failed. Reopen the graph session and restore the same thread ID. No turn started.")
+            report("Error", "Checkpoint connection check failed. Reopen the graph session and restore the same thread ID. No turn started.")
             return False
     state = service.list_inventory()["state"]
     if state["scenario"] != scenario or state["run_id"] != str(run_id):
@@ -189,19 +199,25 @@ def run_turn(graph, service: AgentInventoryService, thread_id: str, user_text: s
     if not user_text.strip():
         raise ValueError("Enter a nonempty inventory request")
     try:
+        report("User", user_text)
         for update in graph.stream({"messages": [HumanMessage(content=user_text)]}, config, stream_mode="updates"):
             with _turn_operation("Turn output rendering"):
                 for node, delta in update.items():
                     for message in (delta or {}).get("messages", []):
                         if isinstance(message, ToolMessage):
-                            print(f"TOOL RESULT [{message.name} / {message.tool_call_id}] {message.content}")
+                            report("Tool result", message.content, name=message.name,
+                                   call_id=message.tool_call_id, status=message.status)
                         else:
-                            print(f"AGENT {message.content}")
+                            report("Agent", message.content, node=node,
+                                   final=not getattr(message, "tool_calls", []))
                             for call in getattr(message, "tool_calls", []):
-                                print(f"TOOL CALL [{call['name']} / {call['id']}] {call['args']}")
+                                report("Tool call", call["args"], name=call["name"], call_id=call["id"])
+                            for call in getattr(message, "invalid_tool_calls", []):
+                                report("Tool call", call.get("args"), name=call.get("name"),
+                                       call_id=call.get("id"), status="invalid arguments")
     except Exception as error:
-        print(str(error) if isinstance(error, _TurnOperationError) else "Graph execution failed.")
-        print("Turn stopped. Some writes may have completed. Inspect current orders and saved messages before retrying.")
+        report("Error", str(error) if isinstance(error, _TurnOperationError) else "Graph execution failed.")
+        report("Warning", "Turn stopped. Some writes may have completed. Inspect current orders and saved messages before retrying.")
         return False
     return True
 

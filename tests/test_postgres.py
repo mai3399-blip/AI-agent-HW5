@@ -16,10 +16,26 @@ import pytest
 
 from inventory_agent import AgentInventoryService, new_thread_id, scenario_outcomes
 from inventory_service import OrderLine, SalesRecordID
+from notebook_runner import ScenarioRunner
 
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 ROLES = ("anon", "authenticated", "service_role")
+
+
+def test_operator_runner_lock_releases_and_blocks_a_second_session(database):
+    from psycopg.rows import dict_row
+
+    with connect(database, autocommit=True, row_factory=dict_row) as first, \
+            connect(database, autocommit=True, row_factory=dict_row) as second:
+        one = ScenarioRunner(object(), None, first)
+        two = ScenarioRunner(object(), None, second)
+        with one.operation(write=True):
+            with pytest.raises(RuntimeError, match="Another runner"):
+                with two.operation(write=True):
+                    pytest.fail("Second runner entered while the first held the project lock")
+        with two.operation(write=True):
+            pass
 
 
 def connect(dsn, **options):
