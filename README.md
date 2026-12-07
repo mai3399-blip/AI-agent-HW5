@@ -93,12 +93,15 @@ project before a reset. All sending and receipts in this exercise are simulated.
    reset retires the active run and creates a unique thread. Close other notebooks first.
    A session-level lock coordinates operators using this runner. Older notebooks do not
    participate in that lock.
-4. Use **Show saved run** and **View complete trace** to review each captured attempt.
-   The result table computes database checks. Review the qualitative checks against the
-   trace, final reply and decision log, then record pass or fail using the review buttons.
+4. Open **Previous results** to show a saved run or open its chronological trace.
+   The report shows the final user-visible response and keeps detailed evidence in
+   expandable sections. Failed steps list the tool, sanitized arguments, and the error.
+   Long result tables scroll without dropping rows. Under **Acceptance review**, open
+   a saved run and mark one qualitative check at a time against the trace and decision log.
    Leave uncertain evidence at **NOT VERIFIED**. Reference calculations come from code and
    are displayed separately from model output. Reports remain in the kernel until restart.
-   **Export sanitized report** saves a JSON file in the Colab Files pane.
+   **Export → Export sanitized report** saves a JSON file in the Colab Files pane.
+   The report omits provider reasoning data and retains the original visible Markdown.
 5. Use the separate reset, outcome, same-thread follow-up, advance, receipt, and close
    cells for individual operations. For a receipt demonstration, run Disruption by itself
    and finish the demonstration before starting a different scenario.

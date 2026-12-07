@@ -176,9 +176,12 @@ def build():
         With the session open, select a scenario and confirm replacement of the active demo.
         Run a single scenario or a sequential batch. Each reset creates a fresh thread, and
         earlier reports stay available in this runtime. The batch stops on an incomplete
-        execution or a failed state inspection. Select a scenario and run number to inspect
-        its full trace later. Review qualitative checks against the trace and decision log.
-        Save the thread ID from the report before closing if you want to continue the conversation.
+        execution or a failed state inspection. Each report opens with the visible model
+        response and observed results. Expand **View complete trace** to inspect the full
+        sequence, or use **Previous results** to revisit a saved run. In **Acceptance review**,
+        check each qualitative item against the trace and decision log. **Export** saves a
+        sanitized report with all recorded tool results. To continue a conversation later,
+        save its thread ID from **Technical details** before closing the session.
     """)
     code("""
         if globals().get("runner") is not None:

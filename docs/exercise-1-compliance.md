@@ -8,8 +8,13 @@ student handout and were left untouched. This repository did not contain the fou
 standalone prompt files named in the handout.
 
 PASS denotes source or test evidence for the stated check. NOT VERIFIED denotes
-evidence that was not collected for the preparation branch. The update made no
+evidence that was not collected for this revision. The presentation update made no
 requests to the hosted Supabase project or the configured live model.
+
+The operator verified the previous preparation revision in live Colab on Python
+3.13.18. Run All completed, and Disruption created one simulated West order for
+180 paper units costing USD 1,008, due March 4, with USD 18,992 remaining. This is
+operator-reported evidence for that revision. It does not verify the redesigned output.
 
 | Stage | Original requirement or checklist item | Evidence | Status |
 |---|---|---|---|
@@ -31,7 +36,7 @@ requests to the hosted Supabase project or the configured live model.
 | 3 | MessagesState, StateGraph, agent node, ToolNode, tools_condition, START, END, recursion limit 30 | Original graph and scripted notebook checks. | PASS |
 | 3 | Exactly thirteen model tools, reset/receipt/SQL/credentials excluded | Original tool registry and validations. Clock and other operator controls are also excluded. | PASS |
 | 3 | Model access and Tool Calling validated first, Responses API, configurable model, timeouts and bounded retries | Original preflight and diagnostic tests. Runner is created only after successful session initialization. | PASS |
-| 3 | Validate the model and widget actions in a fresh default Colab runtime | Local scripted tests cover wiring. No live Colab session was opened for this branch. | NOT VERIFIED |
+| 3 | Validate the model and redesigned widget actions in a fresh default Colab runtime | The operator verified the previous preparation revision. Live checks of the redesigned controls remain outstanding. | NOT VERIFIED |
 | 3 | SSL session pooler on 5432, live connection, verified search path and pre-applied checkpoint versions | Original connection code and tests, with isolated PostgreSQL reconnection. No runtime DDL. | PASS |
 | 3 | Same thread restores a conversation after restart, fresh ID after reset | Isolated reconnection and runner tests. The original Colab restart remains documented in README. | PASS |
 | 3 | Same-thread restore on this branch in live Colab | Local reconnection passed. Current branch Colab execution remains outstanding. | NOT VERIFIED |
@@ -40,8 +45,10 @@ requests to the hosted Supabase project or the configured live model.
 | 3 | Separate reset, outcome, follow-up, clock, receipt and close cells | Each cell renders an explicit control. Mocked registration verifies no click occurs at cell execution. | PASS |
 | 4 | English interface, five original prompts, fresh thread per scenario, one notebook per project | Original English content retained. Runner confirmation, sequential batch and advisory-lock tests cover updated runner operations. | PASS |
 | 4 | Disruption picks West; anomaly compares demand and EOQ; consolidation logs savings; budget explains feasibility; injection is logged and creates no order | Original acceptance criteria retained. Runner checks observable state and leaves qualitative checks for review of captured evidence. | PASS |
-| 4 | Live model run of each scenario, or clearly mark unexecuted steps | Historical results are retained, including failed tool calls. This branch's five live runs are outstanding. | NOT VERIFIED |
+| 4 | Live model run of each scenario, or clearly mark unexecuted steps | Historical results and operator-reported preparation Disruption are retained. The redesigned output has not been run live. | NOT VERIFIED |
 | 4 | Capture actual evidence, call order, quantities/costs, DB state, failed calls, errors and limitations | Local report tests cover complete trace sequence, redaction, output escaping and summaries. New live evidence is outstanding. | PASS |
+| 4 | Render visible Markdown from structured Responses API messages and preserve checkpoint data | Scripted LangChain messages include opaque reasoning, text blocks, annotations, and raw function-call blocks. Tests assert unchanged messages, one normalized event per call, and removal of private payloads in display and export. | PASS |
+| 4 | Present readable collapsed evidence and full long tables; retain qualitative checks | Chrome rendered all five fixture reports, with a 180-row scrollable table and named failed tool call. Automated and pending checks remain separate. | PASS |
 | 4 | Show draft/send/receive transitions, repeat-safe writes and persistence | Original isolated tests and live evidence preserved. Receipt panel captures current before/after stock and due count. | PASS |
 | 4 | Independent 10,000-unit and split 700+700 cap tests, budget and rollback, limits of injection resistance | Unchanged isolated tests. Caps bound writes but cannot prove intent. | PASS |
 | 4 | Run tests and validate the cleared notebook | Local verification results below. | PASS |
@@ -61,14 +68,15 @@ The exact application lock installed with pip on Linux Python 3.12.16 and 3.13.1
 `pip check` passed on both. The repository-wide test runs used PostgreSQL 16.2
 on loopback, with an explicitly selected empty database. The Academy's unchanged
 tests ran with their optional test packages installed separately. Both
-`python -m pytest -q` runs passed **121 tests and 54 subtests**. The pinned Supabase
+`python -m pytest -q` runs passed **128 tests and 54 subtests**. The pinned Supabase
 client emitted four deprecation warnings per run for its internal timeout and
-verification arguments. A synthetic report
-rendered in Chrome at 390 and 1320 pixels, including a visible failed tool result
-and escaped output. That browser check did not use a Colab kernel.
+verification arguments. Chrome rendered realistic offline reports for all five
+scenarios at 390 and 1320 pixels. Checks covered visible Markdown, named failures,
+expanded trace steps, and all 180 sales rows. The browser used local fixtures
+without a Colab kernel.
 
-The outstanding live check is to open the preparation notebook on the default
-Colab runtime, run setup and the preflight, confirm Run All leaves the current demo
-untouched, verify the buttons, and restore a previously saved current-run thread if
-available. Run a fresh scenario or batch only when explicitly authorized to replace
-the simulation. Keep observed evidence separate from the historical README results.
+The outstanding live check is to open the revised notebook on the default Colab
+runtime, verify the new widget groups, and confirm that live tool progress and
+report sections render. Run a fresh scenario or batch only when explicitly
+authorized to replace the simulation. Keep new evidence separate from the
+historical README results.

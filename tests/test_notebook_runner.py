@@ -71,9 +71,23 @@ def test_trace_is_chronological_sanitized_and_safe_to_render(runner):
     assert [event["kind"] for event in result["trace"]] == ["Agent", "Tool call", "Tool result", "Agent"]
     assert "fake-private-value" not in repr(app.report())
     formatted = operator.scenario_html(result)
-    assert "Complete execution trace" in formatted and "Tool result list_inventory error" in formatted
+    assert "View complete trace" in formatted and "Tool result list_inventory · Failed" in formatted
+    assert "Step 3 · list_inventory · Failed" in formatted
     assert "&lt;escaped&gt; [redacted]" in formatted and "<escaped>" not in formatted
     assert "Example failure" in formatted
+
+
+def test_progress_observer_failure_does_not_stop_the_turn(runner):
+    app, _ = runner
+
+    def unavailable(*_):
+        raise RuntimeError("A widget is unavailable")
+
+    record, = app.run("injection", confirmed=True, on_event=unavailable)
+    assert record["completed"]
+    assert [event["kind"] for event in record["trace"]] == [
+        "Agent", "Tool call", "Tool result", "Agent", "Warning",
+    ]
 
 
 def test_runner_blocks_overlaps_and_does_not_reset_if_project_lock_is_held(runner):
